@@ -1,0 +1,26 @@
+[
+  {
+    "platform": "mac-aarch64",
+    "name": "cpython-3.13.18+20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "296f0903cccda15a5c9d3d8393cd2204718aeffd9b095a00f812d75c7b1c0967"
+  },
+  {
+    "platform": "mac-x86_64",
+    "name": "cpython-3.13.18+20261124-x86_64-apple-darwin-install_only_stripped.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "bb16e167ec9e38368118ce3e43ba2c7852fea2cdba16e1852555a8997747f78a"
+  },
+  {
+    "platform": "windows-amd64",
+    "name": "python-3.13.17-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
+    "sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
+  },
+  {
+    "platform": "windows-arm64",
+    "name": "python-3.13.17-embed-arm64.zip",
+    "url": "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-arm64.zip",
+    "sha256": "7b58787a047b400edbfcb539aa3cdb4e2ed77bf0f22cae42b7c01cedd7dd6614"
+  }
+]
