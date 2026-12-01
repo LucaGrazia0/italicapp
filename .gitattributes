@@ -1,0 +1,10 @@
+# Keep checksummed scientific snapshots and offline font licenses byte-identical.
+*.json text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+web/fonts/OFL.txt text eol=lf
+*.woff2 binary
+*.webp binary

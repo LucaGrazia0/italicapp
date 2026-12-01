@@ -85,9 +85,12 @@ def main():
             page = context.new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('response', lambda r: failed_local.append(r.url) if r.status >= 400 and r.url.startswith('http://127.0.0.1') else None)
+            page.set_default_timeout(45000)
+            report.update(pageErrors=errors, blockedExternalRequests=blocked, failedLocalRequests=failed_local)
             page.goto('http://127.0.0.1:8782/', wait_until='networkidle')
-            page.get_by_role('button', name='Enable accessibility').click(force=True)
-            page.get_by_text('Nessuna osservazione', exact=False).wait_for(timeout=45000)
+            page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
+            (args.output / 'startup-dom.html').write_text(page.content(),encoding='utf-8')
+            page.locator('[aria-label*="Nessuna osservazione"]').first.wait_for(timeout=45000)
             page.screenshot(path=str(args.output / 'diary.png'))
             page.get_by_role('button', name='Impostazioni', exact=True).click()
             page.get_by_role('button', name='Dati e archiviazione', exact=True).click()
@@ -111,9 +114,10 @@ def main():
               };
             })''')
             page.reload(wait_until='networkidle')
-            if page.get_by_role('button', name='Enable accessibility').count():
-                page.get_by_role('button', name='Enable accessibility').click(force=True)
-            page.get_by_text('Scegli specie', exact=False).wait_for(timeout=45000)
+            page.get_by_role('button', name='Enable accessibility').wait_for(state='attached',timeout=45000)
+            page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
+            (args.output / 'reload-dom.html').write_text(page.content(),encoding='utf-8')
+            page.get_by_role('button', name=re.compile('Scegli specie')).wait_for(timeout=45000)
             saved = page.evaluate('''() => new Promise((resolve,reject) => {
               const request=indexedDB.open('italicapp_observations');
               request.onsuccess=()=>{const db=request.result;const tx=db.transaction('observations');
