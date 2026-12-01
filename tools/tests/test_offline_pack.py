@@ -5,6 +5,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'prepare_offline_web.py'
@@ -75,3 +76,21 @@ class OfflinePackTests(unittest.TestCase):
             (root / ('assets/assets/photos/' + 'a' * 24 + '.webp')).unlink()
             with self.assertRaises(FileNotFoundError):
                 self.prepare(root)
+
+    def test_scientific_names_use_utf8_even_with_windows_ansi_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.fixture(root)
+            catalogue = root / 'assets/assets/italic/species_photos_v1.json'
+            catalogue.write_text(json.dumps({'photos': [{
+                'asset': 'assets/photos/' + 'a' * 24 + '.webp',
+                'author': 'Černý, Vězda & Pišút',
+            }]}, ensure_ascii=False), encoding='utf-8')
+            original = Path.read_text
+            def windows_read(path, *args, **kwargs):
+                if not args and 'encoding' not in kwargs:
+                    kwargs['encoding'] = 'cp1252'
+                return original(path, *args, **kwargs)
+            with patch.object(Path, 'read_text', windows_read):
+                pack = self.prepare(root)
+            self.assertTrue(pack['resources'])

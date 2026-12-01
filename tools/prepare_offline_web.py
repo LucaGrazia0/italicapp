@@ -18,12 +18,12 @@ def prepare(root: Path):
              'assets/FontManifest.json', 'assets/NOTICES'}
     # Photo directories use an explicit catalogue, not all build leftovers.
     pubspec = Path(__file__).resolve().parents[1] / 'pubspec.yaml'
-    for match in re.finditer(r'^\s+- (?:asset: )?(assets/[^\s]+)$', pubspec.read_text(), re.M):
+    for match in re.finditer(r'^\s+- (?:asset: )?(assets/[^\s]+)$', pubspec.read_text(encoding='utf-8'), re.M):
         declared = match[1]
         if declared.endswith('/'):
             if declared != 'assets/photos/':
                 raise ValueError('Asset directory has no explicit manifest: ' + declared)
-            photos = json.loads((root / 'assets/assets/italic/species_photos_v1.json').read_text())
+            photos = json.loads((root / 'assets/assets/italic/species_photos_v1.json').read_text(encoding='utf-8'))
             for photo in photos['photos']:
                 asset = photo['asset']
                 if not re.fullmatch(r'assets/photos/[a-f0-9]{24}\.webp', asset):
@@ -31,7 +31,7 @@ def prepare(root: Path):
                 paths.add('assets/' + asset)
         else:
             paths.add('assets/' + declared)
-    for family in json.loads((root / 'assets/FontManifest.json').read_text()):
+    for family in json.loads((root / 'assets/FontManifest.json').read_text(encoding='utf-8')):
         for font in family['fonts']:
             paths.add('assets/' + font['asset'])
     for path in (root / 'assets/shaders').glob('*.frag'):
@@ -44,7 +44,7 @@ def prepare(root: Path):
     fallback_manifest = root / 'offline_fonts.json'
     if fallback_manifest.exists():
         paths.add('offline_fonts.json')
-        for font in json.loads(fallback_manifest.read_text())['resources']:
+        for font in json.loads(fallback_manifest.read_text(encoding='utf-8'))['resources']:
             name = font['path']
             if not re.fullmatch(r'fonts/[A-Za-z0-9_./+\-]+', name) or '..' in Path(name).parts:
                 raise ValueError('Invalid fallback font path: ' + name)
@@ -59,8 +59,8 @@ def prepare(root: Path):
         size += len(data)
     version = hashlib.sha256(json.dumps(resources, sort_keys=True).encode()).hexdigest()[:20]
     pack = {'version': version, 'bytes': size, 'resources': resources}
-    template = (Path(__file__).resolve().parents[1] / 'web/italic_offline_worker.js').read_text()
-    (root / 'italic_offline_worker.js').write_text(template.replace('/*__ITALIC_PACK__*/ null', json.dumps(pack)))
+    template = (Path(__file__).resolve().parents[1] / 'web/italic_offline_worker.js').read_text(encoding='utf-8')
+    (root / 'italic_offline_worker.js').write_text(template.replace('/*__ITALIC_PACK__*/ null', json.dumps(pack)), encoding='utf-8')
     print(f'Offline: {len(resources)} risorse, {size / 1024 / 1024:.1f} MB, versione {version}')
     return pack
 

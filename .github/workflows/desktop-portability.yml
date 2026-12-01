@@ -1,6 +1,11 @@
 name: Portable desktop checks
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [both, Windows, Mac]
+        default: both
   push:
     branches: [codex/desktop-portability-checks]
 permissions:
@@ -10,11 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: Windows
-            runner: windows-2022
-          - platform: Mac
-            runner: macos-15-intel
+        include: ${{ fromJSON(inputs.platform == 'Windows' && '[{"platform":"Windows","runner":"windows-2022"}]' || inputs.platform == 'Mac' && '[{"platform":"Mac","runner":"macos-15-intel"}]' || '[{"platform":"Windows","runner":"windows-2022"},{"platform":"Mac","runner":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
