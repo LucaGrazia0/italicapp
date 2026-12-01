@@ -87,56 +87,64 @@ def main():
             page.on('response', lambda r: failed_local.append(r.url) if r.status >= 400 and r.url.startswith('http://127.0.0.1') else None)
             page.set_default_timeout(45000)
             report.update(pageErrors=errors, blockedExternalRequests=blocked, failedLocalRequests=failed_local)
-            page.goto('http://127.0.0.1:8782/', wait_until='networkidle')
-            page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
-            (args.output / 'startup-dom.html').write_text(page.content(),encoding='utf-8')
-            page.locator('[aria-label*="Nessuna osservazione"]').first.wait_for(timeout=45000)
-            page.screenshot(path=str(args.output / 'diary.png'))
-            page.get_by_role('button', name='Impostazioni', exact=True).click()
-            page.get_by_role('button', name='Dati e archiviazione', exact=True).click()
-            page.get_by_role('button', name=re.compile('Strumenti e dati')).click()
-            page.get_by_role('button', name=re.compile('Chiavi originali ITALIC')).click()
-            page.get_by_role('textbox', name='Cerca un genere').fill('Peltigera')
-            page.get_by_role('button', name=re.compile('Peltigera Willd')).click()
-            page.get_by_role('button', name=re.compile('A.*Alternativa A.*cyanobacterial', re.S)).click()
-            page.locator('[aria-label="Bivio 2"]').wait_for()
-            page.get_by_role('button', name=re.compile('20 taxa rimasti')).wait_for()
-            page.screenshot(path=str(args.output / 'peltigera-step-2.png'))
-            # Use only synthetic data in the isolated browser profile, never a user's diary.
-            page.evaluate('''() => new Promise((resolve,reject) => {
-              const request = indexedDB.open('italicapp_observations');
-              request.onerror=()=>reject(String(request.error));
-              request.onsuccess=()=>{ const db=request.result;
-                const tx=db.transaction('observations','readwrite');
-                tx.objectStore('observations').put({id:'portability-check',
-                  createdAt:'2026-12-01T10:00:00.000Z',rank:'undetermined',notes:'Prova portabilità'});
-                tx.oncomplete=()=>{db.close();resolve(true)}; tx.onerror=()=>reject(String(tx.error));
-              };
-            })''')
-            page.reload(wait_until='networkidle')
-            page.get_by_role('button', name='Enable accessibility').wait_for(state='attached',timeout=45000)
-            page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
-            (args.output / 'reload-dom.html').write_text(page.content(),encoding='utf-8')
-            page.get_by_role('button', name=re.compile('Scegli specie')).wait_for(timeout=45000)
-            saved = page.evaluate('''() => new Promise((resolve,reject) => {
-              const request=indexedDB.open('italicapp_observations');
-              request.onsuccess=()=>{const db=request.result;const tx=db.transaction('observations');
-                const row=tx.objectStore('observations').get('portability-check');
-                row.onsuccess=()=>{db.close();resolve(row.result.notes)};row.onerror=()=>reject('read failed')};
-            })''')
-            assert saved == 'Prova portabilità'
-            page.screenshot(path=str(args.output / 'diary-after-reload.png'))
-            # One known public species photo is also served locally.
-            catalogue = json.loads((folder / 'web/assets/assets/italic/species_photos_v1.json').read_text(encoding='utf-8'))
-            photo = catalogue['photos'][0]
-            c=http.client.HTTPConnection('127.0.0.1',8782,timeout=10)
-            c.request('GET','/assets/'+photo['asset']);response=c.getresponse();data=response.read();c.close()
-            assert response.status == 200 and hashlib.sha256(data).hexdigest()==photo['sha256']
-            report.update(browser='Chromium clean profile', offlineFirstLoad=True,
-                          originalPeltigeraNavigation=True, localPhotoVerified=True, diarySurvivesReload=True,
-                          pageErrors=errors, blockedExternalRequests=blocked, failedLocalRequests=failed_local)
-            assert not errors, errors
-            assert not failed_local, failed_local
+            try:
+                page.goto('http://127.0.0.1:8782/', wait_until='networkidle')
+                page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
+                (args.output / 'startup-dom.html').write_text(page.content(),encoding='utf-8')
+                page.get_by_text('Nessuna osservazione', exact=False).wait_for(timeout=45000)
+                page.screenshot(path=str(args.output / 'diary.png'))
+                page.get_by_role('button', name='Impostazioni', exact=True).click()
+                page.get_by_role('button', name='Dati e archiviazione', exact=True).click()
+                page.get_by_role('button', name=re.compile('Strumenti e dati')).click()
+                page.get_by_role('button', name=re.compile('Chiavi originali ITALIC')).click()
+                page.get_by_role('textbox', name='Cerca un genere').click()
+                page.get_by_role('textbox', name='Cerca un genere').press_sequentially('Peltigera')
+                page.get_by_text('1 voce del catalogo', exact=True).wait_for(timeout=15000)
+                page.screenshot(path=str(args.output / 'search-peltigera.png'))
+                page.get_by_role('button', name=re.compile('Peltigera')).click()
+                page.get_by_role('button', name=re.compile('A.*Alternativa A.*cyanobacterial', re.S)).click()
+                page.get_by_role('button', name=re.compile('A.*Alternativa A.*Thallus with soredia, isidia or schizidia', re.S)).wait_for()
+                page.get_by_role('button', name=re.compile('20 taxa rimasti')).wait_for()
+                page.screenshot(path=str(args.output / 'peltigera-step-2.png'))
+                # Use only synthetic data in the isolated browser profile, never a user's diary.
+                page.evaluate('''() => new Promise((resolve,reject) => {
+                  const request = indexedDB.open('italicapp_observations');
+                  request.onerror=()=>reject(String(request.error));
+                  request.onsuccess=()=>{ const db=request.result;
+                    const tx=db.transaction('observations','readwrite');
+                    tx.objectStore('observations').put({id:'portability-check',
+                      createdAt:'2026-12-01T10:00:00.000Z',rank:'undetermined',notes:'Prova portabilità'});
+                    tx.oncomplete=()=>{db.close();resolve(true)}; tx.onerror=()=>reject(String(tx.error));
+                  };
+                })''')
+                page.reload(wait_until='networkidle')
+                page.get_by_role('button', name='Enable accessibility').wait_for(state='attached',timeout=45000)
+                page.get_by_role('button', name='Enable accessibility').dispatch_event('click')
+                (args.output / 'reload-dom.html').write_text(page.content(),encoding='utf-8')
+                page.get_by_role('button', name=re.compile('Scegli specie')).wait_for(timeout=45000)
+                saved = page.evaluate('''() => new Promise((resolve,reject) => {
+                  const request=indexedDB.open('italicapp_observations');
+                  request.onsuccess=()=>{const db=request.result;const tx=db.transaction('observations');
+                    const row=tx.objectStore('observations').get('portability-check');
+                    row.onsuccess=()=>{db.close();resolve(row.result.notes)};row.onerror=()=>reject('read failed')};
+                })''')
+                assert saved == 'Prova portabilità'
+                page.screenshot(path=str(args.output / 'diary-after-reload.png'))
+                # One known public species photo is also served locally.
+                catalogue = json.loads((folder / 'web/assets/assets/italic/species_photos_v1.json').read_text(encoding='utf-8'))
+                photo = catalogue['photos'][0]
+                c=http.client.HTTPConnection('127.0.0.1',8782,timeout=10)
+                c.request('GET','/assets/'+photo['asset']);response=c.getresponse();data=response.read();c.close()
+                assert response.status == 200 and hashlib.sha256(data).hexdigest()==photo['sha256']
+                report.update(browser='Chromium clean profile', offlineFirstLoad=True,
+                              originalPeltigeraNavigation=True, localPhotoVerified=True, diarySurvivesReload=True,
+                              pageErrors=errors, blockedExternalRequests=blocked, failedLocalRequests=failed_local)
+                assert not errors, errors
+                assert not failed_local, failed_local
+            except BaseException:
+                page.screenshot(path=str(args.output / 'failure.png'))
+                (args.output / 'failure-dom.html').write_text(page.content(),encoding='utf-8')
+                raise
             browser.close()
         report['result'] = 'passed'
     finally:
