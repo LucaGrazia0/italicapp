@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:idb_shim/idb_client_memory.dart';
+import 'package:italicapp/services/photo_atlas.dart';
 import 'package:italicapp/data/italic_reference_repository.dart';
 import 'package:italicapp/data/taxon_photo_repository.dart';
 import 'package:italicapp/widgets/taxon_photo_card.dart';
@@ -12,12 +16,16 @@ void main() {
   late Map<String, dynamic> raw;
   late TaxonPhotoRepository photos;
   late List<ItalicTaxon> reference;
+  late PhotoAtlasManifest manifest;
   setUpAll(() {
     raw =
         jsonDecode(
               File('assets/italic/species_photos_v1.json').readAsStringSync(),
             )
             as Map<String, dynamic>;
+    manifest = PhotoAtlasManifest.fromMap(
+      jsonDecode(File(PhotoAtlasManifest.asset).readAsStringSync()) as Map,
+    );
     photos = TaxonPhotoRepository.fromMap(raw);
     final source =
         jsonDecode(
@@ -32,7 +40,7 @@ void main() {
   ItalicTaxon ramalina() => reference.singleWhere((t) => t.italicId == 3072);
 
   test(
-    'Every bundled photo matches its checklist ID, page and intact local file',
+    'Every reference photo matches its checklist ID, page and atlas entry',
     () {
       final ids = <int>{};
       for (final item in (raw['photos'] as List).cast<Map>()) {
@@ -43,9 +51,10 @@ void main() {
         expect(ids.add(photo.italicId), isTrue);
         expect(photo.pageUrl.queryParameters['num'], '${taxon.italicId}');
         expect(photo.scientificName, taxon.scientificName);
-        final bytes = File(photo.asset).readAsBytesSync();
-        expect(bytes.length, item['bytes']);
-        expect(sha256.convert(bytes).toString(), item['sha256']);
+        expect(
+          manifest.locations[photo.asset.split('/').last]!.$3,
+          item['bytes'],
+        );
         expect(photo.width, lessThanOrEqualTo(960));
         expect(photo.height, lessThanOrEqualTo(960));
       }
@@ -106,21 +115,56 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: TaxonPhotoCard(
-                taxon: ramalina(),
-                repository: Future.value(photos),
+      final name = photos.forTaxon(ramalina())!.asset.split('/').last;
+      final data = File(
+        'android/app/src/main/res/mipmap-mdpi/ic_launcher.png',
+      ).readAsBytesSync();
+      final atlas = PhotoAtlas(
+        factory: newIdbFactoryMemory(),
+        clientFactory: () =>
+            MockClient((_) async => http.Response.bytes(data, 200)),
+        loadManifest: () async => PhotoAtlasManifest.fromMap({
+          'schemaVersion': 1,
+          'releaseTag': 'atlante-foto-v1',
+          'version': '0123456789abcdef',
+          'bytes': data.length,
+          'parts': [
+            {
+              'file': 'italic-atlas-01.bin',
+              'bytes': data.length,
+              'sha256': sha256.convert(data).toString(),
+            },
+          ],
+          'photos': {
+            name: [0, 0, data.length],
+          },
+        }),
+      );
+      await tester.runAsync(() async {
+        await atlas.download();
+        await atlas.image(name);
+      });
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: TaxonPhotoCard(
+                  taxon: ramalina(),
+                  repository: Future.value(photos),
+                  atlas: atlas,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        await tester.pump();
+      });
       await tester.pumpAndSettle();
       final image = tester.widget<Image>(find.byType(Image).first);
-      expect(image.image, isA<AssetImage>());
+      expect(image.image, isA<MemoryImage>());
       final link = tester.widget<Link>(find.byType(Link));
       expect(link.uri!.queryParameters['num'], '3072');
       await tester.tap(find.byKey(const ValueKey('taxon-photo-enlarge')));

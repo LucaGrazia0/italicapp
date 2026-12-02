@@ -5,6 +5,7 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'prepare_offline_web.py'
@@ -30,7 +31,6 @@ class OfflinePackTests(unittest.TestCase):
             r'^\s+- (?:asset: )?(assets/[^\s]+)$', pubspec.read_text(), re.M)
                      if not m[1].endswith('/'))
         photo = 'assets/assets/photos/' + 'a' * 24 + '.webp'
-        paths.add(photo)
         for path in paths:
             file = root / path
             file.parent.mkdir(parents=True, exist_ok=True)
@@ -39,6 +39,8 @@ class OfflinePackTests(unittest.TestCase):
             {'family':'Icons', 'fonts':[{'asset':'fonts/icons.otf'}]}]))
         (root / 'assets/assets/italic/species_photos_v1.json').write_text(json.dumps({
             'photos': [{'asset': 'assets/photos/' + 'a' * 24 + '.webp'}]}))
+        (root / photo).parent.mkdir(parents=True, exist_ok=True)
+        (root / photo).write_text('separate atlas')
         (root / 'assets/assets/photos/unlisted.webp').write_text('stale')
         (root / 'assets/assets/italic/old_checklist 3.json').write_text('stale')
         (root / 'canvaskit/canvaskit 2.wasm').write_text('duplicate')
@@ -68,10 +70,30 @@ class OfflinePackTests(unittest.TestCase):
                 self.prepare(root)
             self.assertFalse((root / 'italic_offline_worker.js').exists())
 
-    def test_missing_photo_prevents_reporting_the_pack_complete(self):
+    def test_reference_photos_are_separate_from_the_core_offline_pack(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.fixture(root)
             (root / ('assets/assets/photos/' + 'a' * 24 + '.webp')).unlink()
-            with self.assertRaises(FileNotFoundError):
-                self.prepare(root)
+            pack = self.prepare(root)
+            paths = {r['path'] for r in pack['resources']}
+            self.assertIn('assets/assets/italic/photo_atlas_v1.json', paths)
+            self.assertFalse(any(path.startswith('assets/assets/photos/') for path in paths))
+
+    def test_scientific_names_use_utf8_even_with_windows_ansi_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.fixture(root)
+            catalogue = root / 'assets/assets/italic/species_photos_v1.json'
+            catalogue.write_text(json.dumps({'photos': [{
+                'asset': 'assets/photos/' + 'a' * 24 + '.webp',
+                'author': 'Černý, Vězda & Pišút',
+            }]}, ensure_ascii=False), encoding='utf-8')
+            original = Path.read_text
+            def windows_read(path, *args, **kwargs):
+                if not args and 'encoding' not in kwargs:
+                    kwargs['encoding'] = 'cp1252'
+                return original(path, *args, **kwargs)
+            with patch.object(Path, 'read_text', windows_read):
+                pack = self.prepare(root)
+            self.assertTrue(pack['resources'])

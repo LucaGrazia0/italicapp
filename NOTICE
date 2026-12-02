@@ -1,0 +1,26 @@
+Italic Go — copyright (c) 2026 Luca Grazia.
+
+The MIT license in LICENSE applies to the original Italic Go software source
+code authored for this project. It does not relicense third-party software,
+identification-key texts, scientific data, photographs, fonts or other
+externally sourced materials bundled with the application.
+
+ITALIC / Project Dryades, Department of Life Sciences, University of Trieste:
+scientific data and identification-key texts retain their original authors,
+sources and CC BY-SA 4.0 license unless otherwise specified by the source.
+Individual keys retain their titles, author credits, source URL and access date.
+The offline adaptation preserves the source's numbered choices and records
+incomplete or disconnected branches rather than silently correcting them.
+Source policy: https://italic.units.it/?c=62&procedure=base&t=61
+Key index: https://italic.units.it/?procedure=idkeys
+
+Photographs retain their individual author credits and conditions shown in
+assets/italic/species_photos_v1.json and on their linked source pages.
+Do not infer a permission or a license where the source does not specify one.
+The MIT license does not apply to these photographs. Offline demonstration
+images have been resized/recompressed; the original images remain credited.
+
+Flutter and application dependencies retain their respective licenses,
+available through the application's open-source licenses screen. Font licenses
+are distributed alongside the fonts. No claim is made that Luca Grazia authored
+or independently verified the scientific keys or the source photographs.

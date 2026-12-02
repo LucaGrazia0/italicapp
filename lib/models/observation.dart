@@ -4,6 +4,24 @@ import 'map_position.dart';
 
 enum IdentificationRank { undetermined, family, genus, species }
 
+class ObservationPhotoData {
+  const ObservationPhotoData(this.bytes, this.name);
+
+  final Uint8List bytes;
+  final String? name;
+
+  Map<String, Object?> toMap() => {'bytes': bytes, 'name': name};
+
+  factory ObservationPhotoData.fromMap(Map map) => ObservationPhotoData(
+    _readPhotoBytes(map['bytes']),
+    map['name'] as String?,
+  );
+}
+
+Uint8List _readPhotoBytes(Object? value) => value is Uint8List
+    ? value
+    : Uint8List.fromList((value as List).cast<int>());
+
 class Observation {
   Observation({
     required this.id,
@@ -27,6 +45,7 @@ class Observation {
     this.taxonName,
     this.photoBytes,
     this.photoName,
+    this.additionalPhotos = const [],
     this.identificationPath,
     this.identificationMethod,
     this.plotId,
@@ -59,6 +78,13 @@ class Observation {
   String? taxonName;
   Uint8List? photoBytes;
   String? photoName;
+  List<ObservationPhotoData> additionalPhotos;
+
+  List<ObservationPhotoData> get photos => [
+    if (photoBytes case final bytes? when bytes.isNotEmpty)
+      ObservationPhotoData(bytes, photoName),
+    ...additionalPhotos,
+  ];
   IdentificationPath? identificationPath;
   String? identificationMethod;
   String? plotId, plotPhotoKey;
@@ -124,10 +150,16 @@ class Observation {
     });
   }
 
-  /// Copy editable metadata without decoding or duplicating the photo buffer.
+  /// Copy editable metadata without duplicating photo buffers.
   Observation copy([Map<String, Object?> changes = const {}]) =>
-      Observation.fromMap({...toMap(), ...changes, 'photoBytes': null})
-        ..photoBytes = photoBytes;
+      Observation.fromMap({
+          ...toMap(),
+          ...changes,
+          'photoBytes': null,
+          'additionalPhotos': null,
+        })
+        ..photoBytes = photoBytes
+        ..additionalPhotos = List.unmodifiable(additionalPhotos);
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -152,6 +184,8 @@ class Observation {
     'taxonName': taxonName,
     'photoBytes': photoBytes,
     'photoName': photoName,
+    if (additionalPhotos.isNotEmpty)
+      'additionalPhotos': additionalPhotos.map((p) => p.toMap()).toList(),
     'identificationPath': identificationPath?.toMap(),
     if (identificationMethod != null)
       'identificationMethod': identificationMethod,
@@ -193,8 +227,13 @@ class Observation {
       taxonName: map['taxonName'] as String?,
       photoBytes: map['photoBytes'] == null
           ? null
-          : Uint8List.fromList((map['photoBytes'] as List).cast<int>()),
+          : _readPhotoBytes(map['photoBytes']),
       photoName: map['photoName'] as String?,
+      additionalPhotos: List.unmodifiable(
+        (map['additionalPhotos'] as List? ?? const []).cast<Map>().map(
+          ObservationPhotoData.fromMap,
+        ),
+      ),
       identificationPath: IdentificationPath.fromMap(map['identificationPath']),
       identificationMethod: map['identificationMethod'] as String?,
       observedAt: DateTime.tryParse(map['observedAt']?.toString() ?? ''),

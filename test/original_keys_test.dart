@@ -78,7 +78,22 @@ void main() {
               .whereType<GenusKey>()
               .toList();
       final ids = catalogue.map(OriginalKeyArchive.keyId).toSet();
-      expect({...data.keys.keys, ...data.unavailable}, ids);
+      final published =
+          jsonDecode(
+                File(
+                  'assets/italic/original_key_catalog_v1.json',
+                ).readAsStringSync(),
+              )['keys']
+              as List;
+      expect(
+        {...data.keys.keys, ...data.unavailable},
+        {...ids, ...published.map((e) => e['id'] as int)},
+      );
+      expect(published.where((e) => e['category'] == 'local').length, 4);
+      expect(published.where((e) => e['category'] == 'italy').length, 149);
+      for (final item in published) {
+        expect(data.keys.containsKey(item['id']), isTrue, reason: item['name']);
+      }
       final peltigera = data.forEntry(
         catalogue.firstWhere((k) => k.genus == 'Peltigera'),
       )!;
@@ -179,6 +194,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Peltigera test'), findsOneWidget);
       expect(find.text('Unknown species'), findsOneWidget);
+      await tester.tap(find.text('Unknown species'));
+      await tester.pumpAndSettle();
+      expect(find.text('Scheda della fonte'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Unknown species'), findsOneWidget);
       Navigator.of(tester.element(find.text('Unknown species'))).pop();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('original-choice-0')));
@@ -196,7 +217,7 @@ void main() {
   );
 
   testWidgets(
-    'An unavailable key or source continuation is never replaced by another key',
+    'An unavailable key and branches with no taxon are not selectable',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -226,12 +247,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('original-choice-0')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Continuazione 9 non disponibile nella fonte acquisita.'),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('original-choice-0')), findsNothing);
+      expect(find.byKey(const ValueKey('original-choice-1')), findsOneWidget);
+      expect(find.text('Collegamenti incompleti nella fonte'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -12,6 +12,7 @@ import 'widgets/field_navigation.dart';
 import 'widgets/achievement_celebration_host.dart';
 import 'widgets/app_startup.dart';
 import 'pages/findings_map_page.dart';
+import 'pages/welcome_guide_page.dart';
 import 'services/plot_photos.dart';
 
 void main() {
@@ -20,6 +21,7 @@ void main() {
   runApp(
     ItalicApp(
       store: store,
+      showFirstRunGuide: true,
       initialize: () async {
         await Future.wait([store.init(), ScientificData.initialize()]);
         await PlotPhotos(store).recover();
@@ -29,9 +31,15 @@ void main() {
 }
 
 class ItalicApp extends StatelessWidget {
-  const ItalicApp({super.key, required this.store, this.initialize});
+  const ItalicApp({
+    super.key,
+    required this.store,
+    this.initialize,
+    this.showFirstRunGuide = false,
+  });
   final AppStore store;
   final Future<void> Function()? initialize;
+  final bool showFirstRunGuide;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -40,7 +48,9 @@ class ItalicApp extends StatelessWidget {
     theme: AppTheme.light,
     home: AppStartup(
       initialize: initialize,
-      child: Shell(store: store),
+      child: showFirstRunGuide
+          ? FirstRunGuide(child: Shell(store: store))
+          : Shell(store: store),
     ),
   );
 }

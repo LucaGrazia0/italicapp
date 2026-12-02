@@ -29,7 +29,8 @@ class FindingsMapPage extends StatefulWidget {
 
 class _FindingsMapPageState extends State<FindingsMapPage> {
   final controller = MapController();
-  bool ready = false, failed = false;
+  final speciesSearch = TextEditingController();
+  bool ready = false, failed = false, showFilters = true;
   int generation = 0;
   String query = '';
   MapBaseLayer layer = MapBaseLayer.street;
@@ -88,6 +89,7 @@ class _FindingsMapPageState extends State<FindingsMapPage> {
     widget.store.removeListener(changed);
     ScientificData.changes.removeListener(loadCategories);
     controller.dispose();
+    speciesSearch.dispose();
     super.dispose();
   }
 
@@ -203,89 +205,130 @@ class _FindingsMapPageState extends State<FindingsMapPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'I tuoi ritrovamenti',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.forest,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${located.length} ritrovamenti sulla mappa${missing > 0 ? ' · $missing senza posizione' : ''}',
-                key: const ValueKey('findings-count'),
-              ),
-              DiaryFilters(store: widget.store),
-              const SizedBox(height:16),
-              DropdownButtonFormField<FindingColorMode>(
-                key: const ValueKey('map-color-mode'),
-                initialValue: colorMode,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Colora i segnalini per',
-                  isDense: true,
-                ),
-                items: [
-                  for (final mode in FindingColorMode.values)
-                    DropdownMenuItem(value: mode, child: Text(mode.label)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'I tuoi ritrovamenti',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.forest,
+                          ),
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    key: const ValueKey('findings-toggle-controls'),
+                    tooltip: showFilters
+                        ? 'Nascondi i controlli della mappa'
+                        : 'Mostra i controlli della mappa',
+                    onPressed: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      setState(() => showFilters = !showFilters);
+                    },
+                    icon: Icon(showFilters ? Icons.expand_less : Icons.tune),
+                  ),
                 ],
-                onChanged: (v) {
-                  if (v != null) setState(() => colorMode = v);
-                },
               ),
-              const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final item in {
-                      for (final o in located) category(o).label: category(o),
-                    }.values)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.circle, size: 10, color: item.color),
-                            const SizedBox(width: 4),
-                            Text(
-                              item.label,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+              if (showFilters)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .32,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 6),
+                        Text(
+                          '${located.length} ritrovamenti sulla mappa${missing > 0 ? ' · $missing senza posizione' : ''}',
+                          key: const ValueKey('findings-count'),
                         ),
-                      ),
-                  ],
+                        DiaryFilters(store: widget.store),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<FindingColorMode>(
+                          key: const ValueKey('map-color-mode'),
+                          initialValue: colorMode,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Colora i segnalini per',
+                            isDense: true,
+                          ),
+                          items: [
+                            for (final mode in FindingColorMode.values)
+                              DropdownMenuItem(
+                                value: mode,
+                                child: Text(mode.label),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => colorMode = v);
+                          },
+                        ),
+                        const SizedBox(height: 6),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final item in {
+                                for (final o in located)
+                                  category(o).label: category(o),
+                              }.values)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        size: 10,
+                                        color: item.color,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        item.label,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (colorMode == FindingColorMode.growth &&
+                            categoryError != null)
+                          TextButton(
+                            onPressed: loadCategories,
+                            child: Text(categoryError!),
+                          ),
+                        const SizedBox(height: 8),
+                        MapTools(
+                          layer: layer,
+                          onLayer: (v) => setState(() {
+                            layer = v;
+                            generation++;
+                            failed = false;
+                          }),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          key: const ValueKey('findings-search'),
+                          decoration: const InputDecoration(
+                            hintText: 'Cerca tra le specie trovate',
+                            prefixIcon: Icon(Icons.search),
+                            isDense: true,
+                          ),
+                          controller: speciesSearch,
+                          onChanged: (value) => setState(
+                            () => query = value.trim().toLowerCase(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              if (colorMode == FindingColorMode.growth && categoryError != null)
-                TextButton(
-                  onPressed: loadCategories,
-                  child: Text(categoryError!),
-                ),
-              const SizedBox(height: 8),
-              MapTools(
-                layer: layer,
-                onLayer: (v) => setState(() {
-                  layer = v;
-                  generation++;
-                  failed = false;
-                }),
-                onPlace: (p) {
-                  if (ready) focusPlace(controller, p);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('findings-search'),
-                decoration: const InputDecoration(
-                  hintText: 'Cerca tra le specie trovate',
-                  prefixIcon: Icon(Icons.search),
-                  isDense: true,
-                ),
-                onChanged: (value) =>
-                    setState(() => query = value.trim().toLowerCase()),
-              ),
             ],
           ),
         ),
@@ -384,6 +427,20 @@ class _FindingsMapPageState extends State<FindingsMapPage> {
                     ),
                   ],
                 ),
+                Positioned(
+                  left: 12,
+                  right: 68,
+                  top: 12,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: MapPlaceSearchButton(
+                      showLabel: true,
+                      onPlace: (place) {
+                        if (ready) focusPlace(controller, place);
+                      },
+                    ),
+                  ),
+                ),
                 if (located.isNotEmpty)
                   Positioned(
                     right: 12,
@@ -403,7 +460,7 @@ class _FindingsMapPageState extends State<FindingsMapPage> {
                 if (all.isEmpty)
                   const Positioned(
                     left: 12,
-                    top: 12,
+                    top: 68,
                     right: 12,
                     child: Card(
                       child: Padding(

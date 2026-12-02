@@ -31,6 +31,31 @@ class OriginalKeyTests(unittest.TestCase):
         self.assertEqual(missing, [])
         self.assertEqual(disconnected, [])
 
+    def test_catalogue_groups_and_deduplication(self):
+        def link(i, title):
+            return f'<a href="http://italic.units.it/flora/index.php?procedure=ext_key_home&key_id={i}">{title}</a>'
+        text = ('<b>Local floras (complete) </b>' + link(51, 'Carso')
+                + '<b>Keys to the lichens of Italy</b>' + link(16845, 'Dacampia')
+                + '<b>Genera for which a key exists</b>' + link(16845, 'Genus duplicate'))
+        data = module.parse_catalogue(text)
+        self.assertEqual([(k['category'], k['id']) for k in data['keys']],
+                         [('local', 51), ('italy', 16845)])
+        self.assertTrue(all(k['url'].startswith('https:') for k in data['keys']))
+        with self.assertRaises(ValueError):
+            module.parse_catalogue('<html>No published index</html>')
+
+    def test_split_terminal_rows_used_by_local_floras(self):
+        text = ('<table><tr><td>1</td><td colspan="2">Original condition</td></tr>'
+                '<tr><td></td><td colspan="2" align="right">Unknown species</td></tr>'
+                '<tr><td></td><td colspan="2">Original description</td></tr></table>'
+                + row(1, 'Other condition', 'Other species'))
+        nodes, missing, disconnected = module.parse_key(text, {})
+        self.assertEqual(nodes[0]['choices'][0], {
+            'label': 'Original condition', 'name': 'Unknown species',
+            'description': 'Original description'})
+        self.assertEqual(missing, [])
+        self.assertEqual(disconnected, [])
+
     def test_ambiguous_synonyms_are_not_assigned(self):
         index = module.taxon_index([
             {'italicId': 1, 'scientificName': 'One species', 'synonyms': ['Ambiguous name']},

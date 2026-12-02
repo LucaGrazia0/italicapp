@@ -203,9 +203,9 @@ class OriginalKeyArchive {
     return OriginalKeyArchive(keys, unavailable);
   }
 
-  static int keyId(GenusKey entry) =>
+  static int keyId(OfficialKeyEntry entry) =>
       int.parse(entry.url.queryParameters['key_id']!);
-  OriginalKey? forEntry(GenusKey entry) => keys[keyId(entry)];
+  OriginalKey? forEntry(OfficialKeyEntry entry) => keys[keyId(entry)];
 }
 
 OriginalKeyArchive _decodeOriginalKeys(String text) =>

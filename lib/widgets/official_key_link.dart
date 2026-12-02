@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 
 class OfficialKeyLink extends StatelessWidget {
   const OfficialKeyLink({super.key, required this.entry});
-  final GenusKey entry;
+  final OfficialKeyEntry entry;
   @override
   Widget build(BuildContext context) => FutureBuilder<OriginalKeyArchive>(
     future: OriginalKeyArchive.load(),

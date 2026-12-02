@@ -178,7 +178,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('plot-species-search')),
-        'aipolia',
+        'P. aip',
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('select-plot-species-1717')));

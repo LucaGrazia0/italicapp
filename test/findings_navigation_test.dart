@@ -133,6 +133,15 @@ void main() {
         find.text('2 ritrovamenti sulla mappa · 1 senza posizione'),
         findsOneWidget,
       );
+      final toggle = find.byKey(const ValueKey('findings-toggle-controls'));
+      final map = find.byType(FlutterMap);
+      final expandedHeight = tester.getSize(map).height;
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(map).height, greaterThan(expandedHeight));
+      expect(find.text('Cerca per località'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
       expect(find.byType(MarkerLayer), findsOneWidget);
       final marker = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(marker.markers.length, 1);

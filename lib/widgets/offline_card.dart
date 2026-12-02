@@ -80,13 +80,13 @@ class _OfflineCardState extends State<OfflineCard> {
           const SizedBox(height: 8),
           Text(
             !offlinePackSupported
-                ? 'Le chiavi, la matrice e le foto disponibili sono incluse nell’app.'
+                ? 'Le chiavi, la matrice e il dizionario sono inclusi nell’app.'
                 : ready
                 ? 'Copia offline pronta su questo browser.'
-                : 'Prepara una copia completa delle chiavi, della matrice, del dizionario e delle foto prima di uscire sul campo.',
+                : 'Prepara una copia completa delle chiavi, della matrice, e del dizionario prima di uscire sul campo.',
           ),
           const Text(
-            'Le foto incluse nelle schede funzionano offline. Le pagine esterne ITALIC e DoLichens, le mappe, il download di nuove descrizioni e la creazione online di nuove chiavi richiedono internet. Le osservazioni e le revisioni restano su questo dispositivo: la copia offline non è un backup.',
+            'Le immagini scaricate dall’atlante funzionano offline. Le pagine esterne ITALIC e DoLichens, le mappe, il download di nuove descrizioni e la creazione online di nuove chiavi richiedono internet. Le osservazioni e le revisioni restano su questo dispositivo: la copia offline non è un backup.',
           ),
           if (offlinePackSupported) ...[
             const Text(

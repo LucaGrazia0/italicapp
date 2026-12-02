@@ -61,8 +61,11 @@ un account GitHub o installazioni come amministratore.
 {platform_notes}
 
 COSA INCLUDE
-Stessa versione 0.8.23 dell'APK: diario, plot, traguardi, filtri,
-chiave generale, matrici, 149 chiavi originali e 3.406 foto di specie.
+Stessa versione {version} dell'APK: diario, plot, traguardi, filtri,
+chiave generale, matrici, chiavi originali per genere, 4 flore locali
+e 149 chiavi dei licheni d'Italia.
+Le 3.406 foto di riferimento si scaricano dall'atlante facoltativo nelle
+Impostazioni dell'app (183,6 MB). Dopo il download sono disponibili offline.
 La copia dell'app e i dati inclusi funzionano senza internet già al primo avvio.
 Mappe, ricerca di località, collegamenti esterni e servizi online richiedono rete.
 Sul computer le foto si aggiungono dai file o dalla webcam, se disponibile.
@@ -77,7 +80,7 @@ Usa sempre http://127.0.0.1:8782/ nello stesso browser e profilo.
 Il diario resta nei dati del browser di quel computer, non nello ZIP.
 Non usare la navigazione privata e non cancellare i dati del sito.
 Spostare o inviare lo ZIP NON trasferisce il diario e le tue fotografie.
-Questo pacchetto contiene l'app e le foto scientifiche; non contiene diari,
+Questo pacchetto contiene l'app e i dati scientifici; non contiene diari,
 fotografie personali, password o credenziali dell'autore.
 Su un Mac che usava la precedente edizione portatile, lo stesso indirizzo
 e browser permettono di continuare a usare il diario già presente.
@@ -121,7 +124,7 @@ def digest(data):
 
 def web_resources(web):
     match = re.search(r'const PACK = (\{[^\n]+\});\n',
-                      (web / 'italic_offline_worker.js').read_text())
+                      (web / 'italic_offline_worker.js').read_text(encoding='utf-8'))
     if not match:
         raise ValueError('Manifesto offline non trovato')
     pack = json.loads(match[1])
@@ -141,9 +144,9 @@ def web_resources(web):
 
 def package(web, runtimes, destination, platform):
     pack, resources = web_resources(web)
-    info = json.loads((web / 'version.json').read_text())
+    info = json.loads((web / 'version.json').read_text(encoding='utf-8'))
     version, build = info['version'], int(info['build_number'])
-    expected = re.search(r'^version: (\S+)', (ROOT / 'pubspec.yaml').read_text(), re.M)[1]
+    expected = re.search(r'^version: (\S+)', (ROOT / 'pubspec.yaml').read_text(encoding='utf-8'), re.M)[1]
     if f'{version}+{build}' != expected:
         raise ValueError('La build web non corrisponde alla versione dei sorgenti')
     if destination.exists():
@@ -151,7 +154,7 @@ def package(web, runtimes, destination, platform):
     folder = f'Italic Go {version} {platform}'
     launcher = 'Apri Italic Go.command' if platform == 'Mac' else 'Apri Italic Go.cmd'
     files = {**resources, 'tools/launch_desktop.py': ROOT / 'tools/launch_desktop.py'}
-    sources = json.loads((runtimes / 'runtime-sources.json').read_text())
+    sources = json.loads((runtimes / 'runtime-sources.json').read_text(encoding='utf-8'))
     prefix = 'mac' if platform == 'Mac' else 'windows'
     for arch in ('x64', 'arm64'):
         root = runtimes / f'{prefix}-{arch}'
@@ -194,8 +197,8 @@ def package(web, runtimes, destination, platform):
     result = {**descriptor, 'file': str(destination), 'bytes': destination.stat().st_size,
               'sha256': digest(destination.read_bytes()), 'files': len(records) + 1,
               'originalKeysSha256': digest((web / 'assets/assets/italic/original_keys_v1.json').read_bytes())}
-    destination.with_suffix('.zip.sha256').write_text(result['sha256'] + '  ' + destination.name + '\n')
-    destination.with_suffix('.zip.json').write_text(json.dumps(result, indent=2) + '\n')
+    destination.with_suffix('.zip.sha256').write_text(result['sha256'] + '  ' + destination.name + '\n', encoding='utf-8')
+    destination.with_suffix('.zip.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(result, indent=2), flush=True)
     return result
 

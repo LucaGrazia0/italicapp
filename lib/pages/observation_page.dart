@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/map_position.dart';
 import 'package:flutter/services.dart';
 import '../app_store.dart';
@@ -20,11 +21,13 @@ class ObservationPage extends StatefulWidget {
     required this.store,
     this.mapBuilder,
     this.locationCapture,
+    this.imagePicker,
   });
   final Observation observation;
   final AppStore store;
   final Widget Function(Observation)? mapBuilder;
   final Future<FieldFix> Function()? locationCapture;
+  final ImagePicker? imagePicker;
 
   @override
   State<ObservationPage> createState() => _ObservationPageState();
@@ -34,6 +37,7 @@ class _ObservationPageState extends State<ObservationPage> {
   late final TextEditingController notes;
   String? substrate;
   bool editing = false;
+  bool addingPhotos = false;
   bool savingPosition = false;
   bool choosingSpecies = false;
   bool locating = false;
@@ -74,8 +78,86 @@ class _ObservationPageState extends State<ObservationPage> {
     if (mounted) setState(() => editing = false);
   }
 
+  Future<void> addPhotos({required bool camera}) async {
+    if (addingPhotos || editing || savingPosition || choosingSpecies) return;
+    setState(() => addingPhotos = true);
+    try {
+      final picker = widget.imagePicker ?? ImagePicker();
+      final List<XFile> files;
+      if (camera) {
+        final file = await picker.pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1800,
+          imageQuality: 88,
+          requestFullMetadata: false,
+        );
+        files = [if (file != null) file];
+      } else {
+        files = await picker.pickMultiImage(
+          maxWidth: 1800,
+          imageQuality: 88,
+          requestFullMetadata: false,
+        );
+      }
+      if (!mounted || files.isEmpty) return;
+      final photos = <ObservationPhotoData>[];
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty) {
+          final extension = switch (file.mimeType) {
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            'image/webp' => 'webp',
+            'image/heic' => 'heic',
+            'image/heif' => 'heif',
+            _ => null,
+          };
+          final name = file.name.isNotEmpty
+              ? file.name
+              : (extension == null ? null : 'foto.$extension');
+          photos.add(ObservationPhotoData(bytes, name));
+        }
+      }
+      if (!mounted || photos.isEmpty) return;
+      final updated = observation.copy();
+      if (updated.photoBytes?.isNotEmpty != true) {
+        final first = photos.removeAt(0);
+        updated
+          ..photoBytes = first.bytes
+          ..photoName = first.name;
+      }
+      updated.additionalPhotos = List.unmodifiable([
+        ...updated.additionalPhotos,
+        ...photos,
+      ]);
+      await widget.store.save(updated);
+      if (mounted) setState(() => observation = updated);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Impossibile aggiungere le foto. Riprova.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => addingPhotos = false);
+    }
+  }
+
+  void openPhotos(int index) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => ObservationPhotoGallery(
+        photos: observation.photos,
+        initialIndex: index,
+      ),
+    ),
+  );
+
   Future<void> chooseSpecies() async {
-    if (editing || savingPosition || choosingSpecies) return;
+    if (editing || savingPosition || choosingSpecies || addingPhotos) return;
     setState(() => choosingSpecies = true);
     try {
       final updated = await chooseObservationSpecies(
@@ -90,7 +172,7 @@ class _ObservationPageState extends State<ObservationPage> {
   }
 
   Future<void> choosePosition() async {
-    if (savingPosition || editing) return;
+    if (savingPosition || editing || addingPhotos) return;
     final point = await Navigator.push<MapPosition>(
       context,
       MaterialPageRoute(
@@ -144,7 +226,7 @@ class _ObservationPageState extends State<ObservationPage> {
   }
 
   Future<void> locate() async {
-    if (savingPosition || editing) return;
+    if (savingPosition || editing || addingPhotos) return;
     final request = ++locationRequest;
     setState(() {
       savingPosition = true;
@@ -217,6 +299,7 @@ class _ObservationPageState extends State<ObservationPage> {
   @override
   Widget build(BuildContext context) {
     final o = observation;
+    final photos = o.photos;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Osservazione'),
@@ -225,7 +308,7 @@ class _ObservationPageState extends State<ObservationPage> {
             tooltip: editing
                 ? 'Salva le modifiche prima di condividere'
                 : 'Condividi risultati',
-            onPressed: editing || savingPosition
+            onPressed: editing || savingPosition || addingPhotos
                 ? null
                 : () => Navigator.push(
                     context,
@@ -237,7 +320,7 @@ class _ObservationPageState extends State<ObservationPage> {
           ),
           IconButton(
             tooltip: editing ? 'Salva' : 'Modifica',
-            onPressed: savingPosition
+            onPressed: savingPosition || addingPhotos
                 ? null
                 : editing
                 ? saveEdit
@@ -246,7 +329,7 @@ class _ObservationPageState extends State<ObservationPage> {
           ),
           IconButton(
             tooltip: 'Elimina',
-            onPressed: savingPosition ? null : remove,
+            onPressed: savingPosition || addingPhotos ? null : remove,
             icon: const Icon(Icons.delete_outline),
           ),
         ],
@@ -270,7 +353,93 @@ class _ObservationPageState extends State<ObservationPage> {
                 aspectRatio: 16 / 10,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
-                  child: ObservationPhoto(o),
+                  child: photos.isEmpty
+                      ? ObservationPhoto(o)
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ObservationPhoto(o),
+                            Positioned(
+                              bottom: 8,
+                              right: 8,
+                              child: IconButton.filled(
+                                tooltip: 'Ingrandisci foto',
+                                onPressed: () => openPhotos(0),
+                                icon: const Icon(Icons.zoom_in),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 58),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(onTap: () => openPhotos(0)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              if (photos.length > 1)
+                SizedBox(
+                  height: 74,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.only(top: 8),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: photos.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, index) => Semantics(
+                      button: true,
+                      label: 'Apri foto ${index + 1}',
+                      child: GestureDetector(
+                        onTap: () => openPhotos(index),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: Image.memory(
+                            photos[index].bytes,
+                            width: 76,
+                            height: 66,
+                            cacheWidth: 224,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PopupMenuButton<bool>(
+                  enabled:
+                      !addingPhotos &&
+                      !editing &&
+                      !savingPosition &&
+                      !choosingSpecies,
+                  onSelected: (camera) => addPhotos(camera: camera),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: false,
+                      child: Text('Scegli dalla galleria'),
+                    ),
+                    PopupMenuItem(value: true, child: Text('Scatta una foto')),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.add_photo_alternate_outlined),
+                        const SizedBox(width: 8),
+                        Text(
+                          addingPhotos ? 'Salvataggio foto…' : 'Aggiungi foto',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -287,7 +456,11 @@ class _ObservationPageState extends State<ObservationPage> {
                               : '${o.identificationPath!.answerCount} risposte salvate',
                         ),
                   trailing: const Icon(Icons.arrow_drop_down),
-                  onTap: editing || savingPosition || choosingSpecies
+                  onTap:
+                      editing ||
+                          savingPosition ||
+                          choosingSpecies ||
+                          addingPhotos
                       ? null
                       : chooseSpecies,
                 ),
@@ -298,7 +471,7 @@ class _ObservationPageState extends State<ObservationPage> {
                   Expanded(
                     child: FilledButton.icon(
                       key: const ValueKey('identify-observation'),
-                      onPressed: editing || savingPosition
+                      onPressed: editing || savingPosition || addingPhotos
                           ? null
                           : () => _openDetermination(context),
                       icon: const Icon(Icons.account_tree_outlined),
@@ -312,7 +485,7 @@ class _ObservationPageState extends State<ObservationPage> {
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const ValueKey('write-observation-species'),
-                      onPressed: editing || savingPosition
+                      onPressed: editing || savingPosition || addingPhotos
                           ? null
                           : () async {
                               final updated = await Navigator.push<Observation>(
@@ -370,7 +543,9 @@ class _ObservationPageState extends State<ObservationPage> {
                   Expanded(
                     child: FilledButton.icon(
                       key: const ValueKey('observation-gps'),
-                      onPressed: editing || savingPosition ? null : locate,
+                      onPressed: editing || savingPosition || addingPhotos
+                          ? null
+                          : locate,
                       icon: const Icon(Icons.gps_fixed),
                       label: const Text('Usa GPS'),
                     ),
@@ -379,7 +554,7 @@ class _ObservationPageState extends State<ObservationPage> {
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const ValueKey('choose-map-position'),
-                      onPressed: editing || savingPosition
+                      onPressed: editing || savingPosition || addingPhotos
                           ? null
                           : choosePosition,
                       icon: const Icon(Icons.add_location_alt_outlined),

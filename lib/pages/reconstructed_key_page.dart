@@ -272,13 +272,16 @@ class _ReconstructedKeyPageState extends State<ReconstructedKeyPage> {
                   : 'Physcia · bivi ricostruiti'),
         ),
         actions: [
-          IconButton(
-            key: const ValueKey('reconstructed-undo'),
-            tooltip: 'Bivio precedente',
-            onPressed: saving || key == null || (steps.isEmpty && !uncertain)
-                ? null
-                : _previous,
-            icon: const Icon(Icons.undo),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('reconstructed-undo'),
+              onPressed: saving || key == null || (steps.isEmpty && !uncertain)
+                  ? null
+                  : _previous,
+              icon: const Icon(Icons.undo),
+              label: const Text('Indietro'),
+            ),
           ),
         ],
         bottom: key == null
@@ -448,7 +451,7 @@ class _ReconstructedKeyPageState extends State<ReconstructedKeyPage> {
                       ),
                   ],
                 ),
-                if (!node.terminal)
+                if (!node.terminal && candidates.isNotEmpty)
                   TextButton.icon(
                     onPressed: _showCandidates,
                     icon: const Icon(Icons.format_list_bulleted),
@@ -516,122 +519,130 @@ class _ReconstructedKeyPageState extends State<ReconstructedKeyPage> {
                         const SizedBox(height: 10),
                         for (final (choiceIndex, choice)
                             in node.choices.indexed)
-                          Card(
-                            margin: const EdgeInsets.symmetric(vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              side: BorderSide(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: .18),
+                          if (key.candidates(choice.target).isNotEmpty)
+                            Card(
+                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(22),
+                                side: BorderSide(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: .18),
+                                ),
                               ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 18,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 18,
+                                          backgroundColor: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                          child: Text(
+                                            String.fromCharCode(
+                                              65 + choiceIndex,
+                                            ),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            'Alternativa ${String.fromCharCode(65 + choiceIndex)}',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.labelLarge,
+                                          ),
+                                        ),
+                                        Chip(
+                                          visualDensity: VisualDensity.compact,
+                                          label: Text(
+                                            '${key.candidates(choice.target).length} taxa',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      choice.label,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            height: 1.4,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    if (choice.note.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(choice.note),
+                                      ),
+                                    if (choice.bindings.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          'Caratteri collegati: ${_bindings(choice)}',
+                                        ),
+                                      ),
+                                    if (key.general && choice.terms.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          'Termini del bivio: ${choice.terms.join(" · ")}',
+                                        ),
+                                      ),
+                                    const SizedBox(height: 10),
+                                    OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
                                         backgroundColor: Theme.of(
                                           context,
                                         ).colorScheme.primary,
-                                        child: Text(
-                                          String.fromCharCode(65 + choiceIndex),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
+                                        foregroundColor: Colors.white,
+                                        side: BorderSide.none,
+                                        minimumSize: const Size.fromHeight(48),
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          'Alternativa ${String.fromCharCode(65 + choiceIndex)}',
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.labelLarge,
-                                        ),
+                                      key: ValueKey(
+                                        'reconstructed-choice-${choice.target}',
                                       ),
-                                      Chip(
-                                        visualDensity: VisualDensity.compact,
-                                        label: Text(
-                                          '${key.candidates(choice.target).length} taxa',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    choice.label,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          height: 1.4,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                  if (choice.note.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      child: Text(choice.note),
-                                    ),
-                                  if (choice.bindings.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8),
+                                      onPressed: saving
+                                          ? null
+                                          : () => _change({
+                                              ...selections,
+                                              node.id: choice.target,
+                                            }),
                                       child: Text(
-                                        'Caratteri collegati: ${_bindings(choice)}',
+                                        'Segui questa alternativa · ${key.candidates(choice.target).length} ${key.candidates(choice.target).length == 1 ? "taxon" : "taxa"}${key.unresolved(choice.target).isEmpty ? "" : " + rami da approfondire"}',
                                       ),
                                     ),
-                                  if (key.general && choice.terms.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      child: Text(
-                                        'Termini del bivio: ${choice.terms.join(" · ")}',
-                                      ),
-                                    ),
-                                  const SizedBox(height: 10),
-                                  OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                      foregroundColor: Colors.white,
-                                      side: BorderSide.none,
-                                      minimumSize: const Size.fromHeight(48),
-                                    ),
-                                    key: ValueKey(
-                                      'reconstructed-choice-${choice.target}',
-                                    ),
-                                    onPressed: saving
-                                        ? null
-                                        : () => _change({
-                                            ...selections,
-                                            node.id: choice.target,
-                                          }),
-                                    child: Text(
-                                      'Segui questa alternativa · ${key.candidates(choice.target).length} ${key.candidates(choice.target).length == 1 ? "taxon" : "taxa"}${key.unresolved(choice.target).isEmpty ? "" : " + rami da approfondire"}',
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
+                        if (candidates.isEmpty)
+                          const Text(
+                            'Questo ramo non contiene specie disponibili.',
                           ),
-                        TextButton(
-                          key: const ValueKey('reconstructed-unknown'),
-                          onPressed: saving
-                              ? null
-                              : () => _change({
-                                  ...selections,
-                                  node.id: 'unknown',
-                                }),
-                          child: const Text(
-                            'Non so · mantieni entrambe le alternative',
+                        if (candidates.isNotEmpty)
+                          TextButton(
+                            key: const ValueKey('reconstructed-unknown'),
+                            onPressed: saving
+                                ? null
+                                : () => _change({
+                                    ...selections,
+                                    node.id: 'unknown',
+                                  }),
+                            child: const Text(
+                              'Non so · vedi le specie rimaste',
+                            ),
                           ),
-                        ),
                       ],
                     ],
                   ),

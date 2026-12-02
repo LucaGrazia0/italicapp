@@ -16,7 +16,7 @@ class OriginalKeyPage extends StatefulWidget {
     this.archive,
     this.reference,
   });
-  final GenusKey entry;
+  final OfficialKeyEntry entry;
   final Future<OriginalKeyArchive>? archive;
   final List<ItalicTaxon>? reference;
   @override
@@ -160,10 +160,50 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
     );
   }
 
+  void _openCandidate(BuildContext context, OriginalLead lead) {
+    final taxon = _taxon(lead);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => taxon != null
+            ? ItalicTaxonPage(taxon: taxon, closable: true)
+            : Scaffold(
+                appBar: AppBar(
+                  title: const Text('Scheda della fonte'),
+                  leading: const CloseButton(),
+                ),
+                body: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    Text(
+                      lead.name!,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      lead.description.isEmpty
+                          ? 'La chiave originale riporta il nome senza una descrizione.'
+                          : lead.description,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(definition!.title),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
   void _candidates() {
     final names = terminal != null
         ? [terminal!.name!]
         : (definition!.candidates(number!).toList()..sort());
+    final leads = <String, OriginalLead>{
+      for (final node in definition!.nodes.values)
+        for (final lead in node.choices)
+          if (lead.name != null) lead.name!: lead,
+    };
+    if (terminal case final lead?) leads[lead.name!] = lead;
     _sheet('${names.length} taxa nei rami rimasti', [
       if (number != null && definition!.unresolved(number!).isNotEmpty)
         const SliverPadding(
@@ -172,7 +212,7 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
             child: KeyNotice(
               title: 'Esiti da approfondire',
               message:
-                  'Sono presenti anche continuazioni non disponibili nella fonte.',
+                  'Le continuazioni incomplete sono consultabili nel testo della fonte.',
             ),
           ),
         ),
@@ -180,34 +220,16 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverList.builder(
           itemCount: names.length,
-          itemBuilder: (_, index) => Card(
+          itemBuilder: (context, index) => Card(
             margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.eco_outlined,
-                      color: AppTheme.forest,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      names[index],
-                      style: const TextStyle(
-                        fontSize: 17,
-                        height: 1.5,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-                ],
+            child: ListTile(
+              leading: const Icon(Icons.eco_outlined),
+              title: Text(
+                names[index],
+                style: const TextStyle(fontStyle: FontStyle.italic),
               ),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => _openCandidate(context, leads[names[index]]!),
             ),
           ),
         ),
@@ -429,21 +451,26 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
             ),
           ),
           const SizedBox(height: 16),
-          for (var i = 0; i < node.choices.length; i++) ...[
-            KeyChoiceCard(
-              key: ValueKey('original-choice-$i'),
-              letter: i == 0 ? 'A' : 'B',
-              label: node.choices[i].label,
-              onPressed: () => _choose(i),
-            ),
-            const SizedBox(height: 14),
-          ],
+          if (key.candidates(node.number).isEmpty)
+            const Text('Questo ramo non contiene specie disponibili.'),
+          for (final (i, lead) in node.choices.indexed)
+            if (lead.target == null ||
+                key.candidates(lead.target!).isNotEmpty) ...[
+              KeyChoiceCard(
+                key: ValueKey('original-choice-$i'),
+                letter: i == 0 ? 'A' : 'B',
+                label: node.choices[i].label,
+                onPressed: () => _choose(i),
+              ),
+              const SizedBox(height: 14),
+            ],
           const SizedBox(height: 2),
-          KeyActionButton(
-            label: 'Non so · confronta i taxa rimasti',
-            icon: Icons.help_outline,
-            onPressed: _candidates,
-          ),
+          if (key.candidates(node.number).isNotEmpty)
+            KeyActionButton(
+              label: 'Non so · confronta i taxa rimasti',
+              icon: Icons.help_outline,
+              onPressed: _candidates,
+            ),
         ] else if (end != null) ...[
           Container(
             padding: const EdgeInsets.all(20),
@@ -539,25 +566,29 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.entry.genus,
+          widget.entry.shortTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
           if (history.isNotEmpty)
-            IconButton(
-              key: const ValueKey('original-key-back'),
-              tooltip: 'Bivio precedente',
-              onPressed: _previous,
-              icon: const Icon(Icons.undo),
+            Tooltip(
+              message: 'Bivio precedente',
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('original-key-back'),
+                onPressed: _previous,
+                icon: const Icon(Icons.undo),
+                label: const Text('Indietro'),
+              ),
             ),
           if (key != null) ...[
-            IconButton(
-              key: const ValueKey('original-key-candidates-toolbar'),
-              tooltip: 'Taxa rimasti',
-              onPressed: _candidates,
-              icon: const Icon(Icons.format_list_bulleted_rounded),
-            ),
+            if (namesCount > 0)
+              IconButton(
+                key: const ValueKey('original-key-candidates-toolbar'),
+                tooltip: 'Taxa rimasti',
+                onPressed: _candidates,
+                icon: const Icon(Icons.format_list_bulleted_rounded),
+              ),
             PopupMenuButton<String>(
               tooltip: 'Altre opzioni',
               onSelected: (action) {
@@ -606,14 +637,15 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
                         : [
                             _summary(key),
                             const SizedBox(height: 12),
-                            KeyActionButton(
-                              key: const ValueKey('original-key-candidates'),
-                              onPressed: _candidates,
-                              icon: Icons.format_list_bulleted_rounded,
-                              label: '$namesCount taxa rimasti',
-                              subtitle: 'Mostra elenco',
-                              trailing: true,
-                            ),
+                            if (namesCount > 0)
+                              KeyActionButton(
+                                key: const ValueKey('original-key-candidates'),
+                                onPressed: _candidates,
+                                icon: Icons.format_list_bulleted_rounded,
+                                label: '$namesCount taxa rimasti',
+                                subtitle: 'Mostra elenco',
+                                trailing: true,
+                              ),
                             if (key.missingTargets.isNotEmpty ||
                                 key.unreachableCouplets.isNotEmpty) ...[
                               const SizedBox(height: 14),

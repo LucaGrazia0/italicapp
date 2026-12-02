@@ -1,4 +1,7 @@
 import '../brand.dart';
+import 'about_page.dart';
+import 'photo_atlas_page.dart';
+import 'welcome_guide_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../theme/app_theme.dart';
@@ -60,6 +63,17 @@ class SettingsPage extends StatelessWidget {
       const SizedBox(height: 16),
       const DataUpdatesCard(compact: true),
       const SizedBox(height: 20),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.photo_library_outlined),
+          title: const Text('Atlante fotografico offline'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const PhotoAtlasPage()),
+          ),
+        ),
+      ),
       _section(context, 'Dati e archiviazione', [
         ListTile(
           key: const ValueKey('settings-identification-tools'),
@@ -98,6 +112,28 @@ class SettingsPage extends StatelessWidget {
           ),
       ]),
       const SizedBox(height: 24),
+      ListTile(
+        leading: const Icon(Icons.help_outline),
+        title: const Text('Guida rapida'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                WelcomeGuidePage(onFinish: () => Navigator.pop(context)),
+          ),
+        ),
+      ),
+      ListTile(
+        leading: const Icon(Icons.info_outline),
+        title: const Text('Informazioni e licenze'),
+        subtitle: const Text('Progetto e sviluppo: ${AppBrand.author}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AboutPage()),
+        ),
+      ),
       Text(
         '${AppBrand.name} · versione ${AppBrand.version}',
         textAlign: TextAlign.center,

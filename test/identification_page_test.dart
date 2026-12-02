@@ -375,6 +375,43 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Le flore locali si aprono dal catalogo senza collegamenti online',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const OfficialKeysPage(entries: []),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Flore locali'));
+      await tester.pumpAndSettle();
+      expect(find.text('4 voci del catalogo'), findsOneWidget);
+      expect(find.text('Cerca una chiave'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('genus-key-search')),
+        'Lithuania',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 voce del catalogo'), findsOneWidget);
+      await tester.tap(find.text('Licheni d’Italia'));
+      await tester.pumpAndSettle();
+      expect(find.text('149 voci del catalogo'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('genus-key-search')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('La ricerca considera il genere e si può azzerare', (
     tester,
   ) async {

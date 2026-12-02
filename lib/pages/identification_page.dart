@@ -247,18 +247,6 @@ class _DeterminationStartPageState extends State<DeterminationStartPage> {
         ),
         key: const ValueKey('open-character-dictionary'),
       ),
-      _routeCard(
-        'Chiavi originali ITALIC',
-        '${repo.genusKeys.length} voci per genere. Segui i bivi originali nella copia offline.',
-        Icons.menu_book_outlined,
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => OfficialKeysPage(entries: repo.genusKeys),
-          ),
-        ),
-        key: const ValueKey('open-official-keys'),
-      ),
     ],
   ];
 }
@@ -667,11 +655,14 @@ class _DichotomousKeyPageState extends State<DichotomousKeyPage> {
       ],
       controller: scrollController,
       actions: [
-        IconButton(
-          key: const ValueKey('undo-key-change'),
-          tooltip: 'Annulla ultima modifica',
-          onPressed: saving || changes.isEmpty ? null : _undo,
-          icon: const Icon(Icons.undo),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: FilledButton.tonalIcon(
+            key: const ValueKey('undo-key-change'),
+            onPressed: saving || changes.isEmpty ? null : _undo,
+            icon: const Icon(Icons.undo),
+            label: const Text('Indietro'),
+          ),
         ),
       ],
       bottomBar: widget.observation == null || loading || failed
@@ -811,15 +802,60 @@ class _DichotomousKeyPageState extends State<DichotomousKeyPage> {
 }
 
 class OfficialKeysPage extends StatefulWidget {
-  const OfficialKeysPage({super.key, required this.entries});
-  final List<GenusKey> entries;
+  const OfficialKeysPage({
+    super.key,
+    this.entries,
+    this.initialCategory = 'genera',
+  }) : assert(
+         initialCategory == 'genera' ||
+             initialCategory == 'local' ||
+             initialCategory == 'italy',
+       );
+  final List<GenusKey>? entries;
+  final String initialCategory;
   @override
   State<OfficialKeysPage> createState() => _OfficialKeysPageState();
 }
 
 class _OfficialKeysPageState extends State<OfficialKeysPage> {
   String query = '';
+  late String category;
+  List<GenusKey> genusEntries = [];
+  List<(String, OfficialKeyEntry)> published = [];
+  String? catalogError;
   final searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    category = widget.initialCategory;
+    if (widget.entries == null) {
+      GenusKeyCatalog.load()
+          .then((value) {
+            if (mounted) setState(() => genusEntries = value);
+          })
+          .catchError((Object error) {
+            if (mounted) {
+              setState(
+                () => catalogError =
+                    'Catalogo non disponibile. Riapri la pagina per riprovare.',
+              );
+            }
+          });
+    }
+    PublishedKeyCatalog.load()
+        .then((value) {
+          if (mounted) setState(() => published = value);
+        })
+        .catchError((Object error) {
+          if (mounted) {
+            setState(
+              () => catalogError =
+                  'Catalogo non disponibile. Riapri la pagina per riprovare.',
+            );
+          }
+        });
+  }
 
   @override
   void dispose() {
@@ -829,9 +865,15 @@ class _OfficialKeysPageState extends State<OfficialKeysPage> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = widget.entries
+    final source = category == 'genera'
+        ? (widget.entries ?? genusEntries).cast<OfficialKeyEntry>()
+        : published
+              .where((item) => item.$1 == category)
+              .map((item) => item.$2)
+              .toList();
+    final entries = source
         .where(
-          (entry) => '${entry.genus} ${entry.name}'.toLowerCase().contains(
+          (entry) => '${entry.shortTitle} ${entry.name}'.toLowerCase().contains(
             query.trim().toLowerCase(),
           ),
         )
@@ -863,10 +905,32 @@ class _OfficialKeysPageState extends State<OfficialKeysPage> {
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          'Testi e bivi disponibili senza connessione. Più generi possono condividere la stessa chiave: l’ambito resta quello della fonte.',
+                          'Testi e bivi disponibili senza connessione. L’ambito e i nomi restano quelli della fonte.',
                           style: TextStyle(height: 1.5),
                         ),
                         const SizedBox(height: 20),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final item in const [
+                              ('local', 'Flore locali'),
+                              ('italy', 'Licheni d’Italia'),
+                              ('genera', 'Generi'),
+                            ])
+                              ChoiceChip(
+                                label: Text(item.$2),
+                                selected: category == item.$1,
+                                onSelected: (_) => setState(() {
+                                  category = item.$1;
+                                  query = '';
+                                  searchController.clear();
+                                }),
+                              ),
+                          ],
+                        ),
+                        if (catalogError != null) Text(catalogError!),
+                        const SizedBox(height: 16),
                         TextField(
                           key: const ValueKey('genus-key-search'),
                           controller: searchController,
@@ -874,7 +938,9 @@ class _OfficialKeysPageState extends State<OfficialKeysPage> {
                               FocusManager.instance.primaryFocus?.unfocus(),
                           onChanged: (value) => setState(() => query = value),
                           decoration: InputDecoration(
-                            labelText: 'Cerca un genere',
+                            labelText: category == 'genera'
+                                ? 'Cerca un genere'
+                                : 'Cerca una chiave',
                             prefixIcon: const Icon(Icons.search),
                             suffixIcon: query.isEmpty
                                 ? null

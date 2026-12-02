@@ -36,12 +36,22 @@ def package(app, destination, version, build, original_keys=None):
         raise ValueError('Il programma non è destinato a un iPhone fisico.')
     assets = app / 'Frameworks/App.framework/flutter_assets'
     catalogue = json.loads((assets / 'assets/italic/species_photos_v1.json').read_text())
-    for photo in catalogue['photos']:
-        path = Path(photo['asset'])
-        if path.is_absolute() or '..' in path.parts:
-            raise ValueError('Percorso fotografico non valido.')
-        if hashlib.sha256((assets / path).read_bytes()).hexdigest() != photo['sha256']:
-            raise ValueError('Foto offline incompleta: ' + str(photo['italicId']))
+    atlas_path = assets / 'assets/italic/photo_atlas_v1.json'
+    if atlas_path.is_file():
+        atlas = json.loads(atlas_path.read_text(encoding='utf-8'))
+        names = {Path(photo['asset']).name for photo in catalogue['photos']}
+        if (atlas['schemaVersion'] != 1 or names != atlas['photos'].keys()
+                or (assets / 'assets/photos').exists()):
+            raise ValueError('Indice fotografico separato non valido.')
+        photo_report = {'photoAtlasEntries': len(names), 'photoAtlasBytes': atlas['bytes']}
+    else:
+        for photo in catalogue['photos']:
+            path = Path(photo['asset'])
+            if path.is_absolute() or '..' in path.parts:
+                raise ValueError('Percorso fotografico non valido.')
+            if hashlib.sha256((assets / path).read_bytes()).hexdigest() != photo['sha256']:
+                raise ValueError('Foto offline incompleta: ' + str(photo['italicId']))
+        photo_report = {'photoChecksumsVerified': len(catalogue['photos'])}
     key_report = {}
     if original_keys is not None:
         expected = Path(original_keys).read_bytes()
@@ -64,7 +74,7 @@ def package(app, destination, version, build, original_keys=None):
     digest = hashlib.sha256(destination.read_bytes()).hexdigest()
     report = {'version': version, 'build': str(build), 'bundleIdentifier': info['CFBundleIdentifier'],
               'platform': 'iPhoneOS', 'architecture': 'arm64', 'signedForInstallation': False,
-              'photoChecksumsVerified': len(catalogue['photos']), 'sha256': digest,
+              **photo_report, 'sha256': digest,
               'bytes': destination.stat().st_size, **key_report,
               'installation': 'Requires signing/provisioning, for example through a compatible sideloading tool.'}
     destination.with_suffix('.ipa.json').write_text(json.dumps(report, indent=2) + '\n')

@@ -462,49 +462,53 @@ void main() {
     },
   );
 
-  testWidgets('An unresolved endpoint never produces a species result', (
-    tester,
-  ) async {
-    // Reach the group through its actual source path by selecting the target at each ancestor.
-    await tester.pumpWidget(
-      MaterialApp(home: ReconstructedKeyPage(definition: key, general: true)),
-    );
-    await tester.pumpAndSettle();
-    final parents = {
-      for (final n in key.nodes.values)
-        for (final c in n.choices) c.target: ReconstructedStep(n, c),
-    };
-    final reverse = <ReconstructedStep>[];
-    var current = 'lead_2449';
-    while (parents[current] != null) {
-      final step = parents[current]!;
-      reverse.add(step);
-      current = step.node.id;
-    }
-    for (final step in reverse.reversed) {
-      final target = find.byKey(
-        ValueKey('reconstructed-choice-${step.choice.target}'),
-      );
-      await tester.scrollUntilVisible(
-        target,
-        250,
-        scrollable: find.byType(Scrollable).first,
+  testWidgets(
+    'An alternative without named taxa is hidden in the interactive key',
+    (tester) async {
+      // Reach the group through its actual source path by selecting the target at each ancestor.
+      await tester.pumpWidget(
+        MaterialApp(home: ReconstructedKeyPage(definition: key, general: true)),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(target);
-      await tester.tap(target);
-      await tester.pumpAndSettle();
-    }
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('reconstructed-unresolved')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Cladonia coccifera-group'), findsOneWidget);
-    expect(find.byKey(const ValueKey('reconstructed-result')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      final parents = {
+        for (final n in key.nodes.values)
+          for (final c in n.choices) c.target: ReconstructedStep(n, c),
+      };
+      final reverse = <ReconstructedStep>[];
+      var current = 'lead_2449';
+      while (parents[current] != null) {
+        final step = parents[current]!;
+        reverse.add(step);
+        current = step.node.id;
+      }
+      var hidEmptyBranch = false;
+      for (final step in reverse.reversed) {
+        final target = find.byKey(
+          ValueKey('reconstructed-choice-${step.choice.target}'),
+        );
+        if (key.candidates(step.choice.target).isEmpty) {
+          expect(target, findsNothing);
+          expect(
+            find.byKey(const ValueKey('reconstructed-result')),
+            findsNothing,
+          );
+          hidEmptyBranch = true;
+          break;
+        }
+        await tester.scrollUntilVisible(
+          target,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+      expect(hidEmptyBranch, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _GeneralStore extends AppStore {

@@ -1,12 +1,45 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'scientific_data.dart';
 import 'italic_reference_repository.dart';
 import '../services/identification_engine.dart';
 
-class GenusKey {
-  const GenusKey({required this.genus, required this.name, required this.url});
-  final String genus, name;
+class OfficialKeyEntry {
+  const OfficialKeyEntry({
+    required this.shortTitle,
+    required this.name,
+    required this.url,
+  });
+  final String shortTitle, name;
   final Uri url;
+}
+
+class PublishedKeyCatalog {
+  static Future<List<(String, OfficialKeyEntry)>> load() async {
+    final data =
+        jsonDecode(
+              await rootBundle.loadString(
+                'assets/italic/original_key_catalog_v1.json',
+              ),
+            )
+            as Map;
+    return (data['keys'] as List).map((raw) {
+      final entry = GenusKey.fromMap({
+        ...raw as Map,
+        'genus': raw['shortTitle'],
+      });
+      if (entry == null) {
+        throw const FormatException('Invalid published key URL');
+      }
+      return (raw['category'] as String, entry as OfficialKeyEntry);
+    }).toList();
+  }
+}
+
+class GenusKey extends OfficialKeyEntry {
+  const GenusKey({required this.genus, required super.name, required super.url})
+    : super(shortTitle: genus);
+  final String genus;
 
   static GenusKey? fromMap(Map data) {
     final url = Uri.tryParse(data['url']?.toString() ?? '');

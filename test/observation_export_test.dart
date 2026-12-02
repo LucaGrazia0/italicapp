@@ -28,6 +28,24 @@ Observation exampleObservation() => Observation(
 );
 
 void main() {
+  test('Export includes every saved photo with a distinct filename', () {
+    final observation = exampleObservation()
+      ..additionalPhotos = [
+        ObservationPhotoData(Uint8List.fromList([4, 5, 6]), 'dettaglio.webp'),
+      ];
+    final restored = Observation.fromMap(observation.toMap());
+    final export = exportObservations(
+      [restored.copy()],
+      ObservationExportFormat.summary,
+      includePhoto: true,
+    );
+    expect(export.files.map((file) => file.name.split('.').last), [
+      'jpg',
+      'webp',
+    ]);
+    expect(export.files.last.bytes, [4, 5, 6]);
+  });
+
   test(
     'Sea-level elevation is exported only with GPS consent in every format',
     () {

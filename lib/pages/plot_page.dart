@@ -1178,7 +1178,33 @@ class PlotSpeciesPicker extends StatefulWidget {
 class _PlotSpeciesPickerState extends State<PlotSpeciesPicker> {
   late Future<List<ItalicTaxon>> loading;
   late final selected = {for (final s in widget.initial) s.key: s};
-  String query = '';
+  final search = TextEditingController();
+  List<ItalicTaxon>? indexedTaxa;
+  List<({ItalicTaxon taxon, List<String> names})> searchIndex = [];
+
+  String normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+  int? nameScore(String name, String query, List<String> terms) {
+    if (name == query) return 0;
+    if (name.startsWith('$query ')) return 1;
+    if (name.startsWith(query)) return 2;
+    final words = name.split(' ');
+    var next = 0;
+    for (final term in terms) {
+      final match = words.indexWhere((word) => word.startsWith(term), next);
+      if (match == -1) return name.contains(query) ? 4 : null;
+      next = match + 1;
+    }
+    return 3;
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
   static Future<List<ItalicTaxon>> load() async {
     final repo = ItalicReferenceRepository();
     await repo.load();
@@ -1200,12 +1226,22 @@ class _PlotSpeciesPickerState extends State<PlotSpeciesPicker> {
           padding: const EdgeInsets.all(20),
           child: TextField(
             key: const ValueKey('plot-species-search'),
-            decoration: const InputDecoration(
+            controller: search,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
               labelText: 'Cerca nella checklist',
-              hintText: 'Nome scientifico o sinonimo',
-              prefixIcon: Icon(Icons.search),
+              hintText: 'Nome, sinonimo o ID ITALIC',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Cancella ricerca',
+                      onPressed: () => setState(search.clear),
+                      icon: const Icon(Icons.close),
+                    ),
             ),
-            onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+            onChanged: (_) => setState(() {}),
           ),
         ),
         Expanded(
@@ -1225,22 +1261,70 @@ class _PlotSpeciesPickerState extends State<PlotSpeciesPicker> {
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final matches = snapshot.data!
-                  .where(
-                    (t) =>
-                        query.isEmpty ||
-                        t.scientificName.toLowerCase().contains(query) ||
-                        t.synonyms.any((s) => s.toLowerCase().contains(query)),
-                  )
-                  .take(80)
-                  .toList();
+              final taxa = snapshot.data!;
+              if (!identical(taxa, indexedTaxa)) {
+                indexedTaxa = taxa;
+                searchIndex = [
+                  for (final taxon in taxa)
+                    (
+                      taxon: taxon,
+                      names: [
+                        normalize(taxon.scientificName),
+                        ...taxon.synonyms.map(normalize),
+                      ],
+                    ),
+                ];
+              }
+              final query = normalize(search.text);
+              final terms = query.split(' ');
+              final idQuery = int.tryParse(query);
+              final matches =
+                  <({ItalicTaxon taxon, int score, String? synonym})>[];
+              for (final entry in searchIndex) {
+                if (query.isEmpty ||
+                    (idQuery != null && idQuery == entry.taxon.italicId)) {
+                  matches.add((taxon: entry.taxon, score: 0, synonym: null));
+                  continue;
+                }
+                int? best;
+                String? synonym;
+                for (final (index, name) in entry.names.indexed) {
+                  final score = nameScore(name, query, terms);
+                  if (score == null) continue;
+                  final weighted = score * 2 + (index == 0 ? 0 : 1);
+                  if (best == null || weighted < best) {
+                    best = weighted;
+                    synonym = index == 0
+                        ? null
+                        : entry.taxon.synonyms[index - 1];
+                  }
+                }
+                if (best != null) {
+                  matches.add((
+                    taxon: entry.taxon,
+                    score: best,
+                    synonym: synonym,
+                  ));
+                }
+              }
+              if (query.isNotEmpty) {
+                matches.sort((a, b) {
+                  final order = a.score.compareTo(b.score);
+                  return order != 0
+                      ? order
+                      : a.taxon.scientificName.compareTo(
+                          b.taxon.scientificName,
+                        );
+                });
+              }
               if (matches.isEmpty) {
                 return const Center(child: Text('Nessuna specie trovata.'));
               }
               return ListView.builder(
                 itemCount: matches.length,
                 itemBuilder: (_, i) {
-                  final taxon = matches[i],
+                  final result = matches[i];
+                  final taxon = result.taxon,
                       species = PlotSpecies(
                         name: taxon.scientificName,
                         italicId: taxon.italicId,
@@ -1255,7 +1339,9 @@ class _PlotSpeciesPickerState extends State<PlotSpeciesPicker> {
                     title: Text(taxon.scientificName),
                     subtitle: exists
                         ? const Text('Già nella lista del plot')
-                        : null,
+                        : result.synonym == null
+                        ? null
+                        : Text('Sinonimo: ${result.synonym}'),
                     value: selected.containsKey(species.key),
                     onChanged: exists
                         ? null

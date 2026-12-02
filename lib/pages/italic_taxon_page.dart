@@ -5,12 +5,20 @@ import '../widgets/official_key_link.dart';
 import '../widgets/taxon_photo_card.dart';
 
 class ItalicTaxonPage extends StatelessWidget {
-  const ItalicTaxonPage({super.key, required this.taxon});
+  const ItalicTaxonPage({
+    super.key,
+    required this.taxon,
+    this.closable = false,
+  });
   final ItalicTaxon taxon;
+  final bool closable;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Scheda ITALIC')),
+    appBar: AppBar(
+      title: const Text('Scheda ITALIC'),
+      leading: closable ? const CloseButton() : null,
+    ),
     body: Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

@@ -838,3 +838,32 @@ Nell’APK non serve preparare un ulteriore download fotografico. Sul web,
 pagine esterne richiedono internet. Le foto di questa prima versione si
 aggiornano con l’APK; il pulsante degli aggiornamenti scientifici continua a
 riguardare i suoi otto archivi, senza sostituire diario o foto di osservazioni.
+
+
+## Autore e licenze
+
+Progetto e sviluppo: **Luca Grazia**. Il codice originale di Italic Go è
+rilasciato con licenza [MIT](LICENSE), copyright © 2026 Luca Grazia.
+La licenza non si estende alle chiavi, ai dati scientifici, alle fotografie o
+ai componenti di terzi: si vedano [NOTICE](NOTICE), le attribuzioni delle singole
+chiavi e i crediti delle immagini. La pagina **Informazioni e licenze** nelle
+impostazioni rende disponibili autore, testo MIT e avvisi anche offline.
+
+## Catalogo delle chiavi originali
+
+Nella schermata **ITALIC**, accanto a **Chiavi di determinazione**, sono disponibili
+tre accessi diretti: **Chiavi per genere**, **Flore locali** (4 chiavi),
+**Chiavi dei licheni d’Italia** (149 chiavi). Ognuno apre subito il gruppo corrispondente.
+Il catalogo delle sezioni pubblicate è `assets/italic/original_key_catalog_v1.json`.
+Le copie testuali con i bivi numerati sono in `assets/italic/original_keys_v1.json`;
+le voci che condividono la stessa chiave puntano a un unico archivio.
+Le illustrazioni proprie dei bivi sul sito non sono incluse in queste copie.
+Le anomalie dei collegamenti presenti nella fonte vengono segnalate senza
+inventare passaggi; le specie fuori dalla checklist locale mantengono il proprio
+nome originale senza essere associate arbitrariamente a un taxon italiano.
+
+Per aggiornare solo le chiavi mancanti preservando quelle già archiviate:
+`python3 tools/import_original_keys.py --ids 51 241 9707 16845 --multi-form-ids 241 --merge`.
+L’importazione segue i collegamenti pubblici in una sessione isolata per chiave;
+conserva HTML, impronte SHA-256, titolo, crediti e data di acquisizione.
+Fonte del catalogo: <https://italic.units.it/?procedure=idkeys>.

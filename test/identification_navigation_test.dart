@@ -21,7 +21,6 @@ void main() {
     'open-character-matrix',
     'open-api-traits-matrix',
     'open-character-dictionary',
-    'open-official-keys',
   ];
 
   void phone(WidgetTester tester) {
@@ -89,6 +88,9 @@ void main() {
       final entry = find.byKey(const ValueKey('open-identification-keys'));
       final search = find.byKey(const ValueKey('italic-species-search'));
       expect(tester.widget(entry), isA<FilledButton>());
+      for (final category in ['genera', 'local', 'italy']) {
+        expect(find.byKey(ValueKey('open-original-$category')), findsOneWidget);
+      }
       expect(
         tester.getRect(entry).bottom,
         lessThan(tester.getRect(search).top),
@@ -107,6 +109,31 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('ITALIC opens the selected original-key catalogue directly', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: ItalicPage()),
+        ),
+      );
+      await ItalicReferenceRepository().load();
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-original-local')));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(OfficialKeysPage), findsOneWidget);
+    expect(find.text('4 voci del catalogo'), findsOneWidget);
+    expect(find.text('Cerca una chiave'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Supporting tools remain available on their dedicated page', (
     tester,
   ) async {

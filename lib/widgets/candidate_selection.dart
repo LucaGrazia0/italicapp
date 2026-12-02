@@ -42,7 +42,7 @@ class _CandidateSelectionButtonState extends State<CandidateSelectionButton> {
     try {
       final path = widget.path();
       final original = widget.observation;
-      final updated = Observation.fromMap(original.toMap())
+      final updated = original.copy()
         ..rank = IdentificationRank.species
         ..taxonItalicId = widget.taxon.italicId
         ..taxonName = widget.taxon.scientificName
@@ -83,19 +83,30 @@ class _CandidateSelectionButtonState extends State<CandidateSelectionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final selected =
+        widget.observation.identificationMethod == 'key' &&
+        widget.observation.rank == IdentificationRank.species &&
+        widget.observation.taxonName == widget.taxon.scientificName;
+    const red = Color(0xFFA32938);
+    final label = working
+        ? 'Salvataggio…'
+        : selected
+        ? 'Candidato scelto'
+        : 'Scegli questo candidato';
     if (widget.compact) {
       return FilledButton.icon(
         key: ValueKey('choose-candidate-${widget.taxon.italicId}'),
         style: FilledButton.styleFrom(
+          backgroundColor: selected ? red : null,
+          disabledBackgroundColor: selected ? red : null,
+          foregroundColor: selected ? Colors.white : null,
+          disabledForegroundColor: selected ? Colors.white : null,
           minimumSize: const Size(0, 64),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         ),
         onPressed: working || widget.disabled ? null : _choose,
         icon: const Icon(Icons.check_circle_outline, size: 20),
-        label: Text(
-          working ? 'Salvataggio…' : 'Scegli questo candidato',
-          textAlign: TextAlign.center,
-        ),
+        label: Text(label, textAlign: TextAlign.center),
       );
     }
     return Column(
@@ -111,7 +122,13 @@ class _CandidateSelectionButtonState extends State<CandidateSelectionButton> {
           key: ValueKey('choose-candidate-${widget.taxon.italicId}'),
           onPressed: working || widget.disabled ? null : _choose,
           icon: const Icon(Icons.check_circle_outline),
-          label: Text(working ? 'Salvataggio…' : 'Scegli questo candidato'),
+          style: FilledButton.styleFrom(
+            backgroundColor: selected ? red : null,
+            disabledBackgroundColor: selected ? red : null,
+            foregroundColor: selected ? Colors.white : null,
+            disabledForegroundColor: selected ? Colors.white : null,
+          ),
+          label: Text(label),
         ),
         if (widget.observation.rank == IdentificationRank.species &&
             widget.observation.taxonName == widget.taxon.scientificName)
@@ -233,11 +250,23 @@ class _RemainingCandidatesState extends State<RemainingCandidates> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    taxon.scientificName,
-                    style: const TextStyle(
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w600,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      taxon.scientificName,
+                      style: const TextStyle(
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (_) =>
+                            ItalicTaxonPage(taxon: taxon, closable: true),
+                      ),
                     ),
                   ),
                   if (widget.externalIds.contains(taxon.italicId))
@@ -247,16 +276,6 @@ class _RemainingCandidatesState extends State<RemainingCandidates> {
                   else ...[
                     if (widget.uncertainIds.contains(taxon.italicId))
                       const Text('Dati incompleti: candidato da verificare.'),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ItalicTaxonPage(taxon: taxon),
-                        ),
-                      ),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: const Text('Apri scheda della specie'),
-                    ),
                     if (widget.observation != null && widget.path != null)
                       CandidateSelectionButton(
                         taxon: taxon,

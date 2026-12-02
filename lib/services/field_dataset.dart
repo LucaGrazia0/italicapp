@@ -160,7 +160,9 @@ class FieldDataset {
           if (inventory?.notes.isNotEmpty == true) inventory!.notes,
         ].where((s) => s.isNotEmpty).join('\n'),
         'unverified',
-        o.photoBytes == null ? '' : photoFileName(o),
+        o.photos.indexed
+            .map((entry) => photoFileName(o, entry.$1, entry.$2))
+            .join(' | '),
         jsonEncode({
           'application': 'Italic Go',
           'italicId': o.taxonItalicId,
@@ -248,15 +250,23 @@ class FieldDataset {
   static bool sameSpecies(Observation o, PlotSpecies s) =>
       s.italicId != null && o.taxonItalicId == s.italicId ||
       o.taxonName?.trim().toLowerCase() == s.key;
-  static String photoFileName(Observation o) {
-    var extension = (o.photoName ?? '').split('.').last.toLowerCase();
+  static String photoFileName(
+    Observation o, [
+    int index = 0,
+    ObservationPhotoData? photo,
+  ]) {
+    var extension = (photo?.name ?? o.photoName ?? '')
+        .split('.')
+        .last
+        .toLowerCase();
     if (!{'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'}.contains(extension)) {
-      final b = o.photoBytes;
+      final b = photo?.bytes ?? o.photoBytes;
       extension = b != null && b.length > 3 && b[0] == 0x89 && b[1] == 0x50
           ? 'png'
           : 'jpg';
     }
-    return 'photos/${o.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.$extension';
+    final suffix = index == 0 ? '' : '.${index + 1}';
+    return 'photos/${o.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}$suffix.$extension';
   }
 
   Map<String, List<List<Object?>>> workbook({
@@ -453,7 +463,9 @@ class FieldDataset {
       ),
     );
     for (final o in photos) {
-      add(photoFileName(o), o.photoBytes!);
+      for (final (index, photo) in o.photos.indexed) {
+        add(photoFileName(o, index, photo), photo.bytes);
+      }
     }
     final rows = records(
       includeGps: includeGps,
@@ -523,9 +535,15 @@ class FieldDataset {
       }
     }
     for (final o in photos) {
-      archive.addFile(
-        ArchiveFile(photoFileName(o), o.photoBytes!.length, o.photoBytes!),
-      );
+      for (final (index, photo) in o.photos.indexed) {
+        archive.addFile(
+          ArchiveFile(
+            photoFileName(o, index, photo),
+            photo.bytes.length,
+            photo.bytes,
+          ),
+        );
+      }
     }
     archive.addFile(
       ArchiveFile.string(

@@ -93,7 +93,7 @@ class _ObservationExportPageState extends State<ObservationExportPage> {
   Widget build(BuildContext context) {
     final chosen = selected;
     final hasSinglePhoto =
-        chosen.length == 1 && chosen.single.photoBytes != null;
+        chosen.length == 1 && chosen.single.photos.isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Condividi risultati')),
       body: Align(

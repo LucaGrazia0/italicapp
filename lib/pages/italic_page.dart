@@ -6,6 +6,7 @@ import '../services/ecological_compatibility_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ecological_filters.dart';
 import 'general_keys_page.dart';
+import 'identification_page.dart' show OfficialKeysPage;
 
 class ItalicPage extends StatefulWidget {
   const ItalicPage({super.key});
@@ -274,7 +275,43 @@ class _ItalicPageState extends State<ItalicPage> {
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 10),
+        for (final item in const [
+          ('genera', 'Chiavi per genere', Icons.menu_book_outlined),
+          ('local', 'Flore locali', Icons.landscape_outlined),
+          ('italy', 'Chiavi dei licheni d’Italia', Icons.public_outlined),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FilledButton.tonal(
+              key: ValueKey('open-original-${item.$1}'),
+              style: FilledButton.styleFrom(padding: const EdgeInsets.all(18)),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => OfficialKeysPage(initialCategory: item.$1),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(item.$3, size: 28),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      item.$2,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
         if (loading) const LinearProgressIndicator(),
         if (error != null)
           Text(

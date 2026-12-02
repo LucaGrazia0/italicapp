@@ -100,11 +100,20 @@ class _GeneralKeysPageState extends State<GeneralKeysPage> {
     }
   });
 
+  String _mergedGroup(String group) =>
+      group == 'Ascocarpi' || group == 'Apoteci'
+      ? 'Ascocarpi e apoteci'
+      : group;
+
   String _groupSummary(String group) => [
     if (group == 'Tallo' && filters.containsKey(ThallusColour.id))
       '${ThallusColour.question.title}: ${ThallusColour.question.label(filters[ThallusColour.id]!)}',
     ...KeyPrefilter.binaryCharacters
-        .where((c) => c.group == group && filters.containsKey('binary:${c.id}'))
+        .where(
+          (c) =>
+              _mergedGroup(c.group) == group &&
+              filters.containsKey('binary:${c.id}'),
+        )
         .map(
           (c) =>
               '${c.label}: ${filters['binary:${c.id}'] == '1' ? 'sì' : 'no'}',
@@ -114,8 +123,7 @@ class _GeneralKeysPageState extends State<GeneralKeysPage> {
   IconData _groupIcon(String group) => switch (group) {
     'Tallo' => Icons.eco_outlined,
     'Fotobionte' => Icons.grain,
-    'Ascocarpi' => Icons.circle_outlined,
-    'Apoteci' => Icons.filter_vintage_outlined,
+    'Ascocarpi e apoteci' => Icons.filter_vintage_outlined,
     'Ascospore' => Icons.scatter_plot_outlined,
     'Reazione K' => Icons.science_outlined,
     _ => Icons.bubble_chart_outlined,
@@ -211,7 +219,7 @@ class _GeneralKeysPageState extends State<GeneralKeysPage> {
         'photobiont_absent': 'Assente',
       }, types: true),
     ],
-    'Ascocarpi' => [
+    'Ascocarpi e apoteci' => [
       _choiceRow('binary:ascocarps_present', 'Presenza', const {
         '1': 'Presenti',
         '0': 'Assenti',
@@ -220,8 +228,6 @@ class _GeneralKeysPageState extends State<GeneralKeysPage> {
         'ascocarps_perithecioid': 'Peritecioidi',
         'ascocarps_apothecioid': 'Apotecioidi',
       }, types: true),
-    ],
-    'Apoteci' => [
       _choiceRow('binary:apothecia_lecanorine', 'Margine tallino', const {
         '1': 'Lecanorini',
         '0': 'Non lecanorini',
@@ -444,7 +450,7 @@ class _GeneralKeysPageState extends State<GeneralKeysPage> {
                         ),
                         for (final group
                             in KeyPrefilter.binaryCharacters
-                                .map((c) => c.group)
+                                .map((c) => _mergedGroup(c.group))
                                 .toSet())
                           ExpansionTile(
                             key: ValueKey('binary-group-$group'),

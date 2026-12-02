@@ -23,6 +23,7 @@ import 'package:italicapp/services/place_search.dart';
 import 'package:italicapp/services/reconstructed_key.dart';
 import 'package:italicapp/widgets/map_tools.dart';
 import 'findings_navigation_test.dart' show Tiles;
+import 'plots_test.dart' as fixtures;
 
 final stamp = DateTime(2026, 11, 5);
 const reference = [
@@ -156,6 +157,54 @@ void main() {
       expect(manualNameRank('Physcia'), IdentificationRank.genus);
     },
   );
+  testWidgets(
+    'Diary gallery adds multiple photos, persists them and opens a zoomable view',
+    (tester) async {
+      final store = (await tester.runAsync(memory))!;
+      final observation = photo('gallery');
+      await tester.runAsync(() => store.save(observation));
+      final picker = fixtures.PlotPicker()
+        ..files = [fixtures.photo(1), fixtures.photo(2)];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ObservationPage(
+            observation: observation,
+            store: store,
+            imagePicker: picker,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aggiungi foto'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Scegli dalla galleria'));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      final saved = (await tester.runAsync(store.repository.all))!.single;
+      expect(saved.photos.length, 3);
+      expect(saved.photos.first.name, observation.photoName);
+      expect(saved.copy().photos.map((p) => p.bytes.last), [
+        observation.photoBytes!.last,
+        1,
+        2,
+      ]);
+      await tester.tap(find.byTooltip('Ingrandisci foto'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.text('Foto 1 di 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Foto successiva'));
+      await tester.pumpAndSettle();
+      expect(find.text('Foto 2 di 3'), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Osservazione'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'Duplicate plot creates a fresh record with combined species, without copying photos, coordinates or abundance by default',
     (t) async {

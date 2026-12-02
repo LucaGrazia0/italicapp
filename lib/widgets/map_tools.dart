@@ -33,12 +33,12 @@ class MapTools extends StatelessWidget {
     super.key,
     required this.layer,
     required this.onLayer,
-    required this.onPlace,
+    this.onPlace,
     this.enabled = true,
   });
   final MapBaseLayer layer;
   final ValueChanged<MapBaseLayer> onLayer;
-  final ValueChanged<PlaceResult> onPlace;
+  final ValueChanged<PlaceResult>? onPlace;
   final bool enabled;
   @override
   Widget build(BuildContext context) => Row(
@@ -62,23 +62,50 @@ class MapTools extends StatelessWidget {
           onSelectionChanged: enabled ? (v) => onLayer(v.single) : null,
         ),
       ),
-      const SizedBox(width: 8),
-      IconButton.filledTonal(
-        key: const ValueKey('search-map-place'),
-        tooltip: 'Cerca per località',
-        onPressed: enabled
-            ? () async {
-                final result = await Navigator.push<PlaceResult>(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PlaceSearchPage()),
-                );
-                if (result != null && context.mounted) onPlace(result);
-              }
-            : null,
-        icon: const Icon(Icons.travel_explore),
-      ),
+      if (onPlace != null) ...[
+        const SizedBox(width: 8),
+        MapPlaceSearchButton(onPlace: onPlace!, enabled: enabled),
+      ],
     ],
   );
+}
+
+class MapPlaceSearchButton extends StatelessWidget {
+  const MapPlaceSearchButton({
+    super.key,
+    required this.onPlace,
+    this.enabled = true,
+    this.showLabel = false,
+  });
+  final ValueChanged<PlaceResult> onPlace;
+  final bool enabled, showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    const key = ValueKey('search-map-place');
+    const label = 'Cerca per località';
+    Future<void> search() async {
+      final result = await Navigator.push<PlaceResult>(
+        context,
+        MaterialPageRoute(builder: (_) => const PlaceSearchPage()),
+      );
+      if (result != null && context.mounted) onPlace(result);
+    }
+
+    return showLabel
+        ? FilledButton.icon(
+            key: key,
+            onPressed: enabled ? search : null,
+            icon: const Icon(Icons.search),
+            label: const Text(label),
+          )
+        : IconButton.filledTonal(
+            key: key,
+            tooltip: label,
+            onPressed: enabled ? search : null,
+            icon: const Icon(Icons.travel_explore),
+          );
+  }
 }
 
 class MapCredits extends StatelessWidget {

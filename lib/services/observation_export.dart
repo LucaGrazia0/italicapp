@@ -240,22 +240,23 @@ ObservationExport exportObservations(
       ];
       files.add(_csvFile('$stem-DarwinCore.csv', rows));
   }
-  if (includePhoto && observations.single.photoBytes != null) {
-    final o = observations.single;
-    final extension = o.photoName?.split('.').last.toLowerCase();
-    final mime = switch (extension) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'heic' => 'image/heic',
-      'heif' => 'image/heif',
-      'webp' => 'image/webp',
-      _ => 'application/octet-stream',
-    };
-    final suffix =
-        {'jpg', 'jpeg', 'png', 'heic', 'heif', 'webp'}.contains(extension)
-        ? extension
-        : 'bin';
-    files.add(ObservationExportFile('$stem-foto.$suffix', mime, o.photoBytes!));
+  if (includePhoto) {
+    for (final (index, photo) in observations.single.photos.indexed) {
+      final extension = photo.name?.split('.').last.toLowerCase();
+      final mime = switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'webp' => 'image/webp',
+        _ => 'application/octet-stream',
+      };
+      final suffix = mime == 'application/octet-stream' ? 'bin' : extension;
+      final number = index == 0 ? '' : '-${index + 1}';
+      files.add(
+        ObservationExportFile('$stem-foto$number.$suffix', mime, photo.bytes),
+      );
+    }
   }
   return ObservationExport(
     text: format == ObservationExportFormat.summary
