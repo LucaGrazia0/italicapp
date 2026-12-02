@@ -77,6 +77,7 @@ void main() {
                 context,
                 MaterialPageRoute(
                   builder: (_) => MapLocationPage(
+                    elevationLookup: (_, _) async => 1830,
                     onlineMap: service,
                     tileProvider: _Tiles(image),
                     initialLatitude: 45,
@@ -116,6 +117,8 @@ void main() {
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(result, isNotNull);
+      expect(result!.terrainAltitude, 1830);
+      expect(result!.altitudeReference, contains('Copernicus'));
       expect(result!.latitude, isNot(45));
       expect(result!.longitude, isNot(11));
       expect(result!.uncertaintyInMeters, greaterThan(0));
@@ -140,6 +143,7 @@ void main() {
                 context,
                 MaterialPageRoute(
                   builder: (_) => MapLocationPage(
+                    elevationLookup: (_, _) async => null,
                     onlineMap: OnlineMap(
                       client: MockClient(
                         (_) async => http.Response(
@@ -234,6 +238,7 @@ void main() {
                 context,
                 MaterialPageRoute(
                   builder: (_) => MapLocationPage(
+                    elevationLookup: (_, _) async => null,
                     initialLatitude: 45,
                     initialLongitude: 11,
                     onlineMap: OnlineMap(
@@ -290,6 +295,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: MapLocationPage(
+            elevationLookup: (_, _) async => null,
             onlineMap: service,
             tileProvider: _Tiles(image),
           ),

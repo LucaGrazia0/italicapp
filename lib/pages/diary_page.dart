@@ -92,6 +92,49 @@ class _DiaryPageState extends State<DiaryPage> {
                     DiaryAchievements(store: widget.store),
                   ],
                 ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppTheme.forest, Color(0xFF3D6A50)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.spa_outlined,
+                        size: 34,
+                        color: Color(0xFFD8E9BB),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Le tue esplorazioni',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${widget.store.observations.length} ritrovamenti · ${widget.store.plots.length} plot',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 18),
                 SegmentedButton<bool>(
                   key: const ValueKey('diary-sections'),

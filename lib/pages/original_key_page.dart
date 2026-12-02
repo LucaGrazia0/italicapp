@@ -8,6 +8,10 @@ import '../widgets/key_controls.dart';
 import '../theme/app_theme.dart';
 import '../widgets/taxon_photo_card.dart';
 import 'italic_taxon_page.dart';
+import '../app_store.dart';
+import '../models/observation.dart';
+import '../models/identification_path.dart';
+import '../widgets/candidate_selection.dart';
 
 class OriginalKeyPage extends StatefulWidget {
   const OriginalKeyPage({
@@ -15,8 +19,12 @@ class OriginalKeyPage extends StatefulWidget {
     required this.entry,
     this.archive,
     this.reference,
-  });
+    this.observation,
+    this.store,
+  }) : assert((observation == null) == (store == null));
   final OfficialKeyEntry entry;
+  final Observation? observation;
+  final AppStore? store;
   final Future<OriginalKeyArchive>? archive;
   final List<ItalicTaxon>? reference;
   @override
@@ -53,6 +61,26 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
       if (!mounted) return;
       setState(() {
         definition = archive.forEntry(widget.entry);
+        final saved = widget.observation?.identificationPath;
+        if (definition != null &&
+            saved?.keyId == 'original-${definition!.id}') {
+          for (var i = 0; i < saved!.selections.length; i++) {
+            final parts = saved.selections['$i']?.split(':');
+            if (parts == null || parts.length != 2) break;
+            final nodeNumber = int.tryParse(parts[0]),
+                choice = int.tryParse(parts[1]);
+            final node = definition!.nodes[number];
+            if (node == null ||
+                nodeNumber != number ||
+                choice == null ||
+                choice < 0 ||
+                choice >= node.choices.length) {
+              break;
+            }
+            history.add((nodeNumber!, choice));
+            number = node.choices[choice].target;
+          }
+        }
         reference = taxa;
         loading = false;
       });
@@ -72,7 +100,42 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
     super.dispose();
   }
 
+  IdentificationPath _path() => IdentificationPath(
+    keyId: 'original-${definition!.id}',
+    answers: const {},
+    savedAt: DateTime.now(),
+    selections: {
+      for (final (i, step) in history.indexed) '$i': '${step.$1}:${step.$2}',
+    },
+  );
+  bool saving = false;
+  Future<void> _savePath() async {
+    if (saving || definition == null || widget.observation == null) return;
+    setState(() => saving = true);
+    try {
+      final path = _path();
+      await widget.store!.save(
+        widget.observation!.copy()..identificationPath = path,
+      );
+      widget.observation!.identificationPath = path;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Percorso salvato nel diario.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Salvataggio non riuscito. Riprova.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   void _choose(int index) {
+    if (saving) return;
     final current = number!;
     final lead = definition!.nodes[current]!.choices[index];
     setState(() {
@@ -83,7 +146,7 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
   }
 
   void _previous() {
-    if (history.isEmpty) return;
+    if (history.isEmpty || saving) return;
     setState(() => number = history.removeLast().$1);
     _focusCouplet();
   }
@@ -507,6 +570,17 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
             ),
           ),
           if (_taxon(end) case final taxon?) ...[
+            if (widget.observation != null)
+              CandidateSelectionButton(
+                taxon: taxon,
+                observation: widget.observation!,
+                store: widget.store!,
+                path: _path,
+                disabled: saving,
+                onBusy: (busy) {
+                  if (mounted) setState(() => saving = busy);
+                },
+              ),
             TaxonPhotoCard(taxon: taxon),
             const SizedBox(height: 4),
             KeyActionButton(
@@ -564,6 +638,19 @@ class _OriginalKeyPageState extends State<OriginalKeyPage> {
         ? 1
         : key?.candidates(number ?? 1).length ?? 0;
     return Scaffold(
+      bottomNavigationBar: widget.observation == null || key == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton.icon(
+                  key: const ValueKey('original-save-path'),
+                  onPressed: saving ? null : _savePath,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Salva percorso'),
+                ),
+              ),
+            ),
       appBar: AppBar(
         title: Text(
           widget.entry.shortTitle,

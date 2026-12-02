@@ -2,7 +2,7 @@
 name: italicapp
 description: Field notebook and lichen identification app based on ITALIC.
 publish_to: "none"
-version: 0.8.24+39
+version: 0.8.25+40
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -13,6 +13,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   geolocator: ^14.0.2
   image_picker: ^1.2.4
+  video_player: ^2.14.1
   idb_shim: ^2.9.9
   path_provider: ^2.1.6
   url_launcher: ^6.3.3
@@ -35,6 +36,7 @@ flutter:
   assets:
     - assets/fonts/Roboto_LICENSE.txt
     - assets/fonts/NotoSansArmenian_OFL.txt
+    - assets/video/welcome-guide.mp4
     - assets/branding/italic-go.webp
     - assets/branding/lichen-intro-v2.webp
     - assets/italic/italic_checklist.json

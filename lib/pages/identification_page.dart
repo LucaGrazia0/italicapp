@@ -23,6 +23,8 @@ import 'species_key_page.dart';
 import 'reconstructed_key_page.dart';
 import '../services/reconstructed_key.dart';
 import 'general_keys_page.dart';
+import 'original_key_page.dart';
+import '../data/original_key_repository.dart';
 
 class DeterminationStartPage extends StatefulWidget {
   const DeterminationStartPage({
@@ -105,6 +107,42 @@ class _DeterminationStartPageState extends State<DeterminationStartPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _resumeOriginal() async {
+    final id = int.tryParse(
+      widget.observation!.identificationPath!.keyId.replaceFirst(
+        'original-',
+        '',
+      ),
+    );
+    try {
+      final entries = <OfficialKeyEntry>[
+        ...await GenusKeyCatalog.load(),
+        ...(await PublishedKeyCatalog.load()).map((item) => item.$2),
+      ];
+      final entry = entries.firstWhere(
+        (entry) => OriginalKeyArchive.keyId(entry) == id,
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => OriginalKeyPage(
+            entry: entry,
+            observation: widget.observation,
+            store: widget.store,
+          ),
+        ),
+      );
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('La chiave salvata non è disponibile.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.toolsOnly) return _scaffold('Strumenti e dati', _tools());
@@ -121,6 +159,14 @@ class _DeterminationStartPageState extends State<DeterminationStartPage> {
             : 'Le risposte possono essere salvate e riprese da questa osservazione.',
       ),
       const SizedBox(height: 20),
+      if (path?.keyId.startsWith('original-') == true)
+        _routeCard(
+          'Riprendi il percorso salvato',
+          '${path!.answerCount} passaggi registrati',
+          Icons.history,
+          _resumeOriginal,
+          key: const ValueKey('resume-original-key'),
+        ),
       if (!loading && !failed) ...[
         if (path != null &&
             [
@@ -182,6 +228,45 @@ class _DeterminationStartPageState extends State<DeterminationStartPage> {
         key: const ValueKey('open-general-keys'),
         primary: true,
       ),
+      for (final item in const [
+        (
+          'genera',
+          'Chiavi per genere',
+          'Scegli un genere e segui la chiave originale.',
+          Icons.menu_book_outlined,
+        ),
+        (
+          'local',
+          'Flore locali',
+          'Chiavi complete delle flore locali, disponibili offline.',
+          Icons.landscape_outlined,
+        ),
+        (
+          'italy',
+          'Licheni d’Italia',
+          'Le chiavi originali dei licheni d’Italia.',
+          Icons.public_outlined,
+        ),
+      ])
+        _routeCard(
+          item.$2,
+          item.$3,
+          item.$4,
+          () =>
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => OfficialKeysPage(
+                    initialCategory: item.$1,
+                    observation: widget.observation,
+                    store: widget.store,
+                  ),
+                ),
+              ).then((_) {
+                if (mounted) setState(() {});
+              }),
+          key: ValueKey('diary-keys-${item.$1}'),
+        ),
     ]);
   }
 
@@ -806,12 +891,16 @@ class OfficialKeysPage extends StatefulWidget {
     super.key,
     this.entries,
     this.initialCategory = 'genera',
+    this.observation,
+    this.store,
   }) : assert(
          initialCategory == 'genera' ||
              initialCategory == 'local' ||
              initialCategory == 'italy',
        );
   final List<GenusKey>? entries;
+  final Observation? observation;
+  final AppStore? store;
   final String initialCategory;
   @override
   State<OfficialKeysPage> createState() => _OfficialKeysPageState();
@@ -982,7 +1071,11 @@ class _OfficialKeysPageState extends State<OfficialKeysPage> {
                       itemBuilder: (_, index) => Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         clipBehavior: Clip.antiAlias,
-                        child: OfficialKeyLink(entry: entries[index]),
+                        child: OfficialKeyLink(
+                          entry: entries[index],
+                          observation: widget.observation,
+                          store: widget.store,
+                        ),
                       ),
                     ),
                   ),

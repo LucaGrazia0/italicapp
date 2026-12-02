@@ -60,6 +60,28 @@ self.addEventListener('message', event => {
     } catch (e) { port.postMessage({error: e.message}); }
   })());
 });
+// Safari requests byte ranges for bundled MP4 files, including when offline.
+async function cachedResponse(response, request) {
+  const range = request.headers.get('range');
+  if (!range) return response;
+  const bytes = await response.arrayBuffer();
+  const length = bytes.byteLength;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  let start, end;
+  if (match && (match[1] || match[2])) {
+    start = match[1] ? Number(match[1]) : Math.max(0, length - Number(match[2]));
+    end = match[1] && match[2] ? Math.min(Number(match[2]), length - 1) : length - 1;
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= length || end < start || (!match[1] && Number(match[2]) === 0)) {
+    return new Response(null, {status: 416, headers: {'Content-Range': `bytes */${length}`}});
+  }
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.set('Content-Range', `bytes ${start}-${end}/${length}`);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(bytes.slice(start, end + 1), {status: 206, headers});
+}
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !PACK) return;
   const url = new URL(event.request.url);
@@ -74,7 +96,7 @@ self.addEventListener('fetch', event => {
     // Keep code and data in the same complete version during an offline session.
     if (await cache.match(MARKER)) {
       const hit = await cache.match(rootNavigation ? absolute('index.html') : absolute(item.path));
-      if (hit) return hit;
+      if (hit) return cachedResponse(hit, event.request);
     }
     try { return await fetch(event.request); }
     catch (error) {
@@ -82,7 +104,7 @@ self.addEventListener('fetch', event => {
         const previous = await caches.open(name);
         if (!await previous.match(MARKER)) continue;
         const hit = await previous.match(rootNavigation ? absolute('index.html') : event.request, {ignoreSearch: true});
-        if (hit) return hit;
+        if (hit) return cachedResponse(hit, event.request);
       }
       throw error;
     }

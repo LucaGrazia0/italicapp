@@ -53,7 +53,9 @@ String observationSummary(
           'Accuratezza GPS: ±${o.horizontalAccuracy} m',
         if (o.coordinateUncertaintyInMeters != null)
           'Incertezza stimata manualmente: ${o.positionUncertaintyInMeters} m di raggio',
-        if (o.seaLevelAltitude != null) 'Quota s.l.m.: ${o.seaLevelAltitude} m',
+        if (o.seaLevelAltitude != null)
+          'Quota s.l.m.: ${o.seaLevelAltitude} m${o.isMapPosition ? " · stima del terreno" : ""}',
+        if (o.altitudeReference != null) 'Fonte quota: ${o.altitudeReference}',
         if (o.seaLevelAccuracy != null)
           'Accuratezza quota s.l.m.: ±${o.seaLevelAccuracy} m',
         if (o.gpsAltitude != null) 'Quota GPS originale: ${o.gpsAltitude} m',

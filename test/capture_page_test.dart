@@ -80,6 +80,54 @@ void main() {
   }
 
   testWidgets(
+    'A new observation saves additional gallery photos and repeated shots without replacing the species or main photo',
+    (tester) async {
+      final store = _Store();
+      final picker = _Picker()..next = image();
+      await show(tester, picker, store);
+      await tester.tap(camera);
+      await tester.pumpAndSettle();
+      picker.additional = [image(), image()];
+      await tester.tap(gallery);
+      await tester.pumpAndSettle();
+      expect(find.text('3 foto nella stessa osservazione'), findsOneWidget);
+      await tester.tap(camera);
+      await tester.pumpAndSettle();
+      expect(find.text('4 foto nella stessa osservazione'), findsOneWidget);
+      await tester.tap(find.byTooltip('Rimuovi foto aggiunta 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 foto nella stessa osservazione'), findsOneWidget);
+      picker.fail = true;
+      await tester.tap(gallery);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Le foto già scelte sono state conservate'),
+        findsOneWidget,
+      );
+      final save = find.text('Salva osservazione');
+      await tester.scrollUntilVisible(
+        save,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(store.saved!.photos.length, 3);
+      expect(
+        store.saved!.photos.every(
+          (photo) => photo.bytes.length == imageBytes.length,
+        ),
+        isTrue,
+      );
+      expect(
+        store.saved!.photos.every((photo) => photo.name == 'galleria.png'),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Gallery and camera use distinct sources; cancellation and failures keep the previous image',
     (tester) async {
       final picker = _Picker()..next = image();
@@ -89,7 +137,10 @@ void main() {
       expect(picker.sources, [ImageSource.gallery]);
       expect(picker.fullMetadata, false);
       expect(
-        (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes,
+        ((tester.widget<Image>(find.byType(Image)).image as ResizeImage)
+                    .imageProvider
+                as MemoryImage)
+            .bytes,
         imageBytes,
       );
       picker.next = null;
@@ -101,11 +152,14 @@ void main() {
       await tester.tap(gallery);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Impossibile caricare la foto'),
+        find.textContaining('Impossibile aggiungere le foto'),
         findsOneWidget,
       );
       expect(
-        (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes,
+        ((tester.widget<Image>(find.byType(Image)).image as ResizeImage)
+                    .imageProvider
+                as MemoryImage)
+            .bytes,
         imageBytes,
       );
       expect(tester.takeException(), isNull);
@@ -121,7 +175,10 @@ void main() {
       expect(picker.recovered, 1);
       expect(picker.sources, isEmpty);
       expect(
-        (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes,
+        ((tester.widget<Image>(find.byType(Image)).image as ResizeImage)
+                    .imageProvider
+                as MemoryImage)
+            .bytes,
         imageBytes,
       );
       expect(tester.takeException(), isNull);
@@ -456,6 +513,7 @@ void main() {
 
 class _Picker extends ImagePicker {
   XFile? next;
+  List<XFile> additional = [];
   bool fail = false;
   bool? fullMetadata;
   int recovered = 0;
@@ -466,6 +524,18 @@ class _Picker extends ImagePicker {
   Future<LostDataResponse> retrieveLostData() async {
     recovered++;
     return lost ?? LostDataResponse.empty();
+  }
+
+  @override
+  Future<List<XFile>> pickMultiImage({
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    int? limit,
+    bool requestFullMetadata = true,
+  }) async {
+    if (fail) throw PlatformException(code: 'photo_access_denied');
+    return additional;
   }
 
   @override

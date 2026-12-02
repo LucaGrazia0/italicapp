@@ -49,7 +49,8 @@ class Handler(SimpleHTTPRequestHandler):
                       '.wasm': 'application/wasm', '.webp': 'image/webp',
                       '.woff2': 'font/woff2',
                       '.js': 'text/javascript; charset=utf-8',
-                      '.json': 'application/json; charset=utf-8'}
+                      '.json': 'application/json; charset=utf-8',
+                      '.mp4': 'video/mp4'}
 
     def allowed(self):
         host = self.headers.get('Host', '')
@@ -76,8 +77,51 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(payload)
         elif match := re.fullmatch(r'/__italic_photo_atlas__/(italic-atlas-[0-9]{2}\.bin)', urllib.parse.urlsplit(self.path).path):
             self.serve_atlas_part(match[1])
+        elif urllib.parse.urlsplit(self.path).path.endswith('.mp4'):
+            self.serve_video()
         else:
             super().do_GET()
+
+    def serve_video(self, head=False):
+        path = Path(self.translate_path(self.path))
+        if not path.is_file():
+            self.send_error(404)
+            return
+        size = path.stat().st_size
+        start, end = 0, size - 1
+        requested = self.headers.get('Range')
+        if requested:
+            match = re.fullmatch(r'bytes=(\d*)-(\d*)', requested)
+            if match and (match[1] or match[2]):
+                start = int(match[1]) if match[1] else max(0, size - int(match[2]))
+                end = min(int(match[2]), size - 1) if match[1] and match[2] else size - 1
+            if not match or not (match[1] or match[2]) or start >= size or end < start or (not match[1] and int(match[2]) == 0):
+                self.send_response(416)
+                self.send_header('Content-Range', f'bytes */{size}')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+        self.send_response(206 if requested else 200)
+        self.send_header('Content-Type', 'video/mp4')
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(end - start + 1))
+        if requested:
+            self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        self.end_headers()
+        if head:
+            return
+        try:
+            with path.open('rb') as stream:
+                stream.seek(start)
+                remaining = end - start + 1
+                while remaining > 0:
+                    chunk = stream.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def serve_atlas_part(self, name):
         # The destination and file names are fixed. The app verifies each part
@@ -105,7 +149,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_HEAD(self):
         if self.allowed():
-            super().do_HEAD()
+            if urllib.parse.urlsplit(self.path).path.endswith('.mp4'):
+                self.serve_video(head=True)
+            else:
+                super().do_HEAD()
 
     def end_headers(self):
         if urllib.parse.urlsplit(self.path).path in (

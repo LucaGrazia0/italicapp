@@ -35,7 +35,10 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: Color(0xFFE0E7DF)),
+          borderRadius: BorderRadius.circular(22),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

@@ -22,7 +22,7 @@ function harness(base = 'http://127.0.0.1:8767/') {
   const listeners = {};
   let online = true;
   const context = {
-    URL, Response, crypto:webcrypto,
+    URL, Response, Headers, crypto:webcrypto,
     caches:{open, keys:async () => [...stores.keys()], delete:async name => stores.delete(name)},
     fetch:async request => {
       if (!online) throw new Error('offline');
@@ -40,9 +40,9 @@ function harness(base = 'http://127.0.0.1:8767/') {
     await completion;
     return messages.at(-1);
   };
-  const request = async (path, mode='same-origin') => {
+  const request = async (path, mode='same-origin', headers={}) => {
     let response;
-    listeners.fetch({request:{url:base+path,method:'GET',mode}, respondWith: value => {response=value;}});
+    listeners.fetch({request:{url:base+path,method:'GET',mode,headers:new Headers(headers)}, respondWith: value => {response=value;}});
     return response;
   };
   return {files, stores, open, message, request, offline:() => {online=false;}, online:() => {online=true;}};
@@ -95,4 +95,24 @@ test('A deployment in /italicapp/ reopens offline with all paths inside its scop
   assert.equal(await (await h.request('', 'navigate')).text(), 'app shell');
   assert.equal(await (await h.request('assets/matrix.json')).text(), 'matrix');
   assert.equal((await h.message('status')).ready, true);
+});
+
+// Media requests must work from the verified cache on Safari too.
+test('Offline video supports bounded, open and suffix byte ranges', async () => {
+  const h = harness();
+  await h.message('prepare'); h.offline();
+  for (const [range, expected, contentRange] of [
+    ['bytes=0-2', 'mat', 'bytes 0-2/6'],
+    ['bytes=3-', 'rix', 'bytes 3-5/6'],
+    ['bytes=-2', 'ix', 'bytes 4-5/6'],
+  ]) {
+    const response = await h.request('assets/matrix.json', 'same-origin', {Range:range});
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('content-range'), contentRange);
+    assert.equal(await response.text(), expected);
+  }
+  for (const range of ['bytes=99-', 'bytes=-0', 'bytes=3-1', 'invalid']) {
+    const response = await h.request('assets/matrix.json', 'same-origin', {Range:range});
+    assert.equal(response.status, 416);
+  }
 });

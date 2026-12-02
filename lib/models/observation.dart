@@ -123,6 +123,8 @@ class Observation {
     double lon, {
     DateTime? selectedAt,
     double? uncertaintyInMeters,
+    double? terrainAltitude,
+    String? terrainSource,
   }) {
     if (!lat.isFinite ||
         !lon.isFinite ||
@@ -140,9 +142,13 @@ class Observation {
       'coordinateUncertaintyInMeters': uncertaintyInMeters,
       'gpsAltitude': null,
       'altitudeAccuracy': null,
-      'seaLevelAltitude': null,
+      'seaLevelAltitude': terrainAltitude?.isFinite == true
+          ? terrainAltitude
+          : null,
       'seaLevelAccuracy': null,
-      'altitudeReference': null,
+      'altitudeReference': terrainAltitude?.isFinite == true
+          ? terrainSource
+          : null,
       'positionMeasuredAt': (selectedAt ?? DateTime.now()).toIso8601String(),
       'positionProvider': 'manual_map',
       'satellitesUsed': null,

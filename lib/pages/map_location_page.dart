@@ -7,6 +7,7 @@ import '../widgets/map_tools.dart';
 import '../models/map_position.dart';
 import '../services/map_uncertainty.dart';
 import '../services/online_map.dart';
+import '../services/terrain_elevation.dart';
 
 enum MapUncertaintyMode { circle, meters, unknown }
 
@@ -18,9 +19,11 @@ class MapLocationPage extends StatefulWidget {
     this.initialUncertaintyInMeters,
     this.onlineMap,
     this.tileProvider,
+    this.elevationLookup,
   });
   final double? initialLatitude, initialLongitude, initialUncertaintyInMeters;
   final OnlineMap? onlineMap;
+  final Future<double?> Function(double, double)? elevationLookup;
   final TileProvider? tileProvider;
   @override
   State<MapLocationPage> createState() => _MapLocationPageState();
@@ -56,6 +59,7 @@ class _MapLocationPageState extends State<MapLocationPage> {
       available = false,
       mapReady = false,
       updateQueued = false;
+  bool confirming = false;
   int generation = 0;
   String? error;
 
@@ -139,6 +143,7 @@ class _MapLocationPageState extends State<MapLocationPage> {
     final currentZoom = mapReady ? controller.camera.zoom : zoom;
     setState(() {
       checking = true;
+      confirming = confirm;
       error = null;
     });
     try {
@@ -158,18 +163,41 @@ class _MapLocationPageState extends State<MapLocationPage> {
       }
       if (!mounted) return;
       if (result != null && error == null) {
-        Navigator.pop(context, result);
+        double? elevation;
+        try {
+          elevation = await (widget.elevationLookup ?? TerrainElevation.lookup)(
+            result.latitude,
+            result.longitude,
+          ).timeout(const Duration(seconds: 6));
+        } catch (_) {
+          /* A missing DEM must not discard the selected position. */
+        }
+        if (!mounted) return;
+        Navigator.pop(
+          context,
+          MapPosition(
+            result.latitude,
+            result.longitude,
+            uncertaintyInMeters: result.uncertaintyInMeters,
+            terrainAltitude: elevation,
+            altitudeReference: elevation == null
+                ? null
+                : TerrainElevation.source,
+          ),
+        );
         return;
       }
       setState(() {
         available = error == null;
         checking = false;
+        confirming = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         available = false;
         checking = false;
+        confirming = false;
         error =
             'La mappa richiede una connessione internet. Controlla la rete e riprova. Il diario resta salvato sul dispositivo.';
       });
@@ -476,10 +504,10 @@ class _MapLocationPageState extends State<MapLocationPage> {
                   const SizedBox(height: 4),
                   Text(
                     mode == MapUncertaintyMode.circle
-                        ? 'Ingrandisci per restringere l’area. Il raggio è stimato dallo zoom, non misurato dal GPS.'
+                        ? 'Ingrandisci per restringere l’area. Il raggio è stimato dallo zoom. Quota del terreno online: Copernicus / Open-Meteo.'
                         : mode == MapUncertaintyMode.meters
-                        ? 'Il raggio in metri resta fisso quando ingrandisci. La mappa non misura la quota o la precisione GPS.'
-                        : 'Incertezza non indicata. La mappa non misura la quota o la precisione GPS.',
+                        ? 'Il raggio in metri resta fisso quando ingrandisci. Al salvataggio cerchiamo la quota del terreno online (Copernicus / Open-Meteo).'
+                        : 'Incertezza non indicata. Al salvataggio cerchiamo la quota del terreno online (Copernicus / Open-Meteo).',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12),
                   ),
@@ -496,7 +524,9 @@ class _MapLocationPageState extends State<MapLocationPage> {
                         ? null
                         : () => _check(confirm: true),
                     icon: const Icon(Icons.check),
-                    label: const Text('Salva posizione'),
+                    label: Text(
+                      confirming ? 'Recupero quota…' : 'Salva posizione',
+                    ),
                   ),
                 ],
               ),

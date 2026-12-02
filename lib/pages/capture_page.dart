@@ -5,6 +5,7 @@ import '../models/map_position.dart';
 import '../app_store.dart';
 import '../models/observation.dart';
 import '../services/field_location.dart';
+import '../services/map_uncertainty.dart';
 import 'package:flutter/services.dart';
 import 'map_location_page.dart';
 import 'species_picker_page.dart';
@@ -37,6 +38,7 @@ class _CapturePageState extends State<CapturePage> {
   final notes = TextEditingController();
   Uint8List? photo;
   String? photoName;
+  final additionalPhotos = <ObservationPhotoData>[];
   ItalicTaxon? species;
   FieldFix? position;
   MapPosition? mapPoint;
@@ -84,6 +86,7 @@ class _CapturePageState extends State<CapturePage> {
       final files = response.files;
       if (files != null && files.isNotEmpty) {
         await _loadPhoto(files.first);
+        await _appendFiles(files.skip(1).toList());
       } else if (response.exception != null) {
         setState(
           () => error =
@@ -123,6 +126,59 @@ class _CapturePageState extends State<CapturePage> {
         setState(
           () => error =
               'Impossibile caricare la foto. Riprova e verifica i permessi per ${source == ImageSource.gallery ? "le foto" : "la fotocamera"}.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _appendFiles(List<XFile> files) async {
+    final loaded = <ObservationPhotoData>[];
+    for (final file in files) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isNotEmpty) loaded.add(ObservationPhotoData(bytes, file.name));
+    }
+    if (!mounted || loaded.isEmpty) return;
+    setState(() {
+      if (photo == null) {
+        final first = loaded.removeAt(0);
+        photo = first.bytes;
+        photoName = first.name;
+      }
+      additionalPhotos.addAll(loaded);
+    });
+  }
+
+  Future<void> addPhotos(bool camera) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      if (camera) {
+        final file = await picker.pickImage(
+          source: ImageSource.camera,
+          maxWidth: 1800,
+          imageQuality: 88,
+          requestFullMetadata: false,
+        );
+        if (file != null) await _appendFiles([file]);
+      } else {
+        await _appendFiles(
+          await picker.pickMultiImage(
+            maxWidth: 1800,
+            imageQuality: 88,
+            requestFullMetadata: false,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error =
+              'Impossibile aggiungere le foto. Le foto già scelte sono state conservate.',
         );
       }
     } finally {
@@ -224,6 +280,7 @@ class _CapturePageState extends State<CapturePage> {
       notes: notes.text.trim(),
       photoBytes: photo,
       photoName: photoName,
+      additionalPhotos: List.unmodifiable(additionalPhotos),
       taxonName: species?.scientificName,
       taxonItalicId: species?.italicId,
       rank: species == null
@@ -237,6 +294,8 @@ class _CapturePageState extends State<CapturePage> {
             mapPoint!.longitude,
             selectedAt: mapSelectedAt,
             uncertaintyInMeters: mapPoint!.uncertaintyInMeters,
+            terrainAltitude: mapPoint!.terrainAltitude,
+            terrainSource: mapPoint!.altitudeReference,
           )
         : position?.applyTo(base) ?? base;
     try {
@@ -245,6 +304,7 @@ class _CapturePageState extends State<CapturePage> {
       setState(() {
         photo = null;
         photoName = null;
+        additionalPhotos.clear();
         species = null;
         position = null;
         mapPoint = null;
@@ -276,15 +336,43 @@ class _CapturePageState extends State<CapturePage> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          'Nuova osservazione',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Aggiungi una foto. Posizione e specie si possono completare anche in seguito.',
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF234C3A), Color(0xFF3D6A50)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.add_a_photo_outlined,
+                color: Color(0xFFD8E9BB),
+                size: 32,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nuova osservazione',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Foto, luogo e specie. Il tuo diario sul campo.',
+                      style: TextStyle(color: Colors.white, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         AspectRatio(
@@ -298,7 +386,7 @@ class _CapturePageState extends State<CapturePage> {
                       child: Icon(Icons.camera_alt_outlined, size: 58),
                     ),
                   )
-                : Image.memory(photo!, fit: BoxFit.cover),
+                : Image.memory(photo!, fit: BoxFit.cover, cacheWidth: 1200),
           ),
         ),
         const SizedBox(height: 12),
@@ -308,18 +396,69 @@ class _CapturePageState extends State<CapturePage> {
           children: [
             FilledButton.icon(
               key: const ValueKey('capture-camera'),
-              onPressed: busy ? null : () => pickPhoto(ImageSource.camera),
+              onPressed: busy
+                  ? null
+                  : () => photo == null
+                        ? pickPhoto(ImageSource.camera)
+                        : addPhotos(true),
               icon: const Icon(Icons.camera_alt),
-              label: const Text('Scatta foto'),
+              label: Text(photo == null ? 'Scatta foto' : 'Aggiungi scatto'),
             ),
             OutlinedButton.icon(
               key: const ValueKey('capture-gallery'),
-              onPressed: busy ? null : () => pickPhoto(ImageSource.gallery),
+              onPressed: busy
+                  ? null
+                  : () => photo == null
+                        ? pickPhoto(ImageSource.gallery)
+                        : addPhotos(false),
               icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Galleria'),
+              label: Text(photo == null ? 'Galleria' : 'Aggiungi foto'),
             ),
           ],
         ),
+        if (additionalPhotos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            '${additionalPhotos.length + 1} foto nella stessa osservazione',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 90,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: additionalPhotos.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, index) => Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(
+                      additionalPhotos[index].bytes,
+                      width: 90,
+                      height: 90,
+                      cacheWidth: 180,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton.filledTonal(
+                      tooltip: 'Rimuovi foto aggiunta ${index + 1}',
+                      onPressed: busy
+                          ? null
+                          : () => setState(
+                              () => additionalPhotos.removeAt(index),
+                            ),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (error != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -342,7 +481,7 @@ class _CapturePageState extends State<CapturePage> {
             ),
             subtitle: mapPoint != null
                 ? Text(
-                    'Punto scelto sulla mappa${mapPoint!.uncertaintyInMeters == null ? " · incertezza non indicata" : " · incertezza stimata: ${mapPoint!.uncertaintyInMeters} m di raggio"}. Quota non misurata.',
+                    'Punto scelto sulla mappa${mapPoint!.uncertaintyInMeters == null ? " · incertezza non indicata" : " · incertezza stimata: ${MapUncertainty.label(mapPoint!.uncertaintyInMeters)} di raggio"}${mapPoint!.terrainAltitude == null ? ". Quota del terreno non disponibile." : ". Quota stimata: ${mapPoint!.terrainAltitude!.toStringAsFixed(0)} m s.l.m."}',
                   )
                 : position == null
                 ? const Text('Facoltativa. Puoi aggiungerla in seguito.')

@@ -3,6 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idb_shim/idb_client_memory.dart';
+import 'package:italicapp/app_store.dart';
+import 'package:italicapp/data/observation_repository.dart';
+import 'package:italicapp/models/observation.dart';
+import 'package:italicapp/data/original_key_repository.dart';
 import 'package:italicapp/data/identification_repository.dart';
 import 'package:italicapp/data/italic_reference_repository.dart';
 import 'package:italicapp/pages/identification_page.dart';
@@ -29,6 +34,54 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
+
+  testWidgets(
+    'The diary key chooser exposes every offline catalogue with its observation context',
+    (tester) async {
+      phone(tester);
+      await tester.runAsync(() async {
+        await GenusKeyCatalog.load();
+        await PublishedKeyCatalog.load();
+        await OriginalKeyArchive.load();
+      });
+      final observation = Observation(
+        id: 'diary-catalogues',
+        createdAt: DateTime.now(),
+      );
+      final store = AppStore(
+        ObservationRepository(factory: newIdbFactoryMemory()),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DeterminationStartPage(
+            repository: _Repository(),
+            observation: observation,
+            store: store,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final category in ['genera', 'local', 'italy']) {
+        final entry = find.byKey(ValueKey('diary-keys-$category'));
+        await tester.scrollUntilVisible(
+          entry,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        final catalogue = tester.widget<OfficialKeysPage>(
+          find.byType(OfficialKeysPage),
+        );
+        expect(catalogue.initialCategory, category);
+        expect(catalogue.observation, same(observation));
+        expect(catalogue.store, same(store));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Phone: diary key entry keeps the general key without tools', (
     tester,
@@ -124,6 +177,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('open-original-local')));
+    await tester.pump();
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });

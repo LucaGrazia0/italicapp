@@ -36,6 +36,31 @@ class DesktopPackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Percorso'):
                 package.web_resources(root)
 
+    def test_video_byte_ranges_for_safari(self):
+        launcher = load('launch_desktop')
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'guide.mp4').write_bytes(b'0123456789')
+            server = launcher.LocalServer(('127.0.0.1', 0), partial(launcher.Handler, directory=folder))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_address[1], timeout=3)
+                for requested, expected in [('bytes=0-2', b'012'), ('bytes=4-', b'456789'), ('bytes=-2', b'89')]:
+                    connection.request('GET', '/guide.mp4', headers={'Range': requested})
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 206)
+                    self.assertEqual(response.getheader('Content-Type'), 'video/mp4')
+                    self.assertEqual(response.read(), expected)
+                connection.request('GET', '/guide.mp4', headers={'Range': 'bytes=99-'})
+                response = connection.getresponse()
+                self.assertEqual(response.status, 416)
+                response.read()
+                connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+
     def test_loopback_server_mime_host_and_traversal(self):
         launcher = load('launch_desktop')
         with tempfile.TemporaryDirectory() as folder:

@@ -24,3 +24,10 @@ Flutter and application dependencies retain their respective licenses,
 available through the application's open-source licenses screen. Font licenses
 are distributed alongside the fonts. No claim is made that Luca Grazia authored
 or independently verified the scientific keys or the source photographs.
+
+Quota del terreno da punti scelti sulla mappa
+Dati: Copernicus DEM GLO-90 (risoluzione della griglia circa 90 m), tramite Open-Meteo.
+https://open-meteo.com/en/docs/elevation-api
+Dati CC BY 4.0; attribuzione a Copernicus e Open-Meteo.
+Il servizio pubblico gratuito è destinato a usi non commerciali e dipende dalla disponibilità della rete.
+La quota è una stima del terreno, non una misura GPS e non un'indicazione di precisione verticale.

@@ -592,13 +592,6 @@ class _ReconstructedKeyPageState extends State<ReconstructedKeyPage> {
                                           'Caratteri collegati: ${_bindings(choice)}',
                                         ),
                                       ),
-                                    if (key.general && choice.terms.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Text(
-                                          'Termini del bivio: ${choice.terms.join(" · ")}',
-                                        ),
-                                      ),
                                     const SizedBox(height: 10),
                                     OutlinedButton(
                                       style: OutlinedButton.styleFrom(

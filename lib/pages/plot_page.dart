@@ -236,13 +236,13 @@ class _PlotFormPageState extends State<PlotFormPage> {
       () => location = {
         'latitude': point.latitude,
         'longitude': point.longitude,
-        'seaLevelAltitude': null,
+        'seaLevelAltitude': point.terrainAltitude,
         'horizontalAccuracy': null,
         'coordinateUncertaintyInMeters': point.uncertaintyInMeters,
         'seaLevelAccuracy': null,
         'positionSource': 'manual_map',
         'positionMeasuredAt': DateTime.now().toIso8601String(),
-        'altitudeReference': null,
+        'altitudeReference': point.altitudeReference,
       },
     );
   }

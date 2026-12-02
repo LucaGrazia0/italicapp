@@ -3,9 +3,18 @@ import '../data/identification_repository.dart';
 import '../data/original_key_repository.dart';
 import '../pages/original_key_page.dart';
 import '../theme/app_theme.dart';
+import '../app_store.dart';
+import '../models/observation.dart';
 
 class OfficialKeyLink extends StatelessWidget {
-  const OfficialKeyLink({super.key, required this.entry});
+  const OfficialKeyLink({
+    super.key,
+    required this.entry,
+    this.observation,
+    this.store,
+  }) : assert((observation == null) == (store == null));
+  final Observation? observation;
+  final AppStore? store;
   final OfficialKeyEntry entry;
   @override
   Widget build(BuildContext context) => FutureBuilder<OriginalKeyArchive>(
@@ -22,7 +31,11 @@ class OfficialKeyLink extends StatelessWidget {
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute<void>(
-            builder: (_) => OriginalKeyPage(entry: entry),
+            builder: (_) => OriginalKeyPage(
+              entry: entry,
+              observation: observation,
+              store: store,
+            ),
           ),
         ),
         child: Row(

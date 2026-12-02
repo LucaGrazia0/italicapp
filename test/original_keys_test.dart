@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idb_shim/idb_client_memory.dart';
+import 'package:italicapp/app_store.dart';
+import 'package:italicapp/data/observation_repository.dart';
+import 'package:italicapp/models/observation.dart';
 import 'package:italicapp/data/identification_repository.dart';
 import 'package:italicapp/data/original_key_repository.dart';
 import 'package:italicapp/pages/original_key_page.dart';
@@ -114,6 +118,59 @@ void main() {
         physcia.candidates(1).any((name) => !name.startsWith('Physcia ')),
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'An original key can save and resume a diary route, then choose its species',
+    (tester) async {
+      final raw = jsonDecode(jsonEncode(fixture())) as Map<String, dynamic>;
+      ((raw['nodes'] as List)[1]['choices'] as List)[0]['italicId'] = 123;
+      final data = archive(raw);
+      final observation = Observation(
+        id: 'diary-key',
+        createdAt: DateTime.now(),
+      );
+      final store = AppStore(
+        ObservationRepository(factory: newIdbFactoryMemory()),
+      );
+      Widget page() => MaterialApp(
+        home: OriginalKeyPage(
+          entry: entry,
+          archive: Future.value(data),
+          reference: const [
+            ItalicTaxon(scientificName: 'Peltigera test', italicId: 123),
+          ],
+          observation: observation,
+          store: store,
+        ),
+      );
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('original-choice-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salva percorso'));
+      await tester.pumpAndSettle();
+      expect(observation.identificationPath!.keyId, 'original-1566');
+      expect(observation.identificationPath!.selections, {'0': '1:0'});
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      expect(find.text('Bivio 2'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('original-choice-0')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Scegli questo candidato'));
+      await tester.tap(find.text('Scegli questo candidato'));
+      await tester.pumpAndSettle();
+      expect(observation.taxonName, 'Peltigera test');
+      expect(observation.rank, IdentificationRank.species);
+      expect(observation.identificationPath!.selections, {
+        '0': '1:0',
+        '1': '2:0',
+      });
+      expect(store.observations.single.taxonName, observation.taxonName);
+      expect(find.text('Candidato scelto'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

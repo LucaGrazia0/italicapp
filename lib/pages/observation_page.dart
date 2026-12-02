@@ -200,6 +200,8 @@ class _ObservationPageState extends State<ObservationPage> {
         point.latitude,
         point.longitude,
         uncertaintyInMeters: point.uncertaintyInMeters,
+        terrainAltitude: point.terrainAltitude,
+        terrainSource: point.altitudeReference,
       );
       await widget.store.save(updated);
       if (!mounted) return;
@@ -589,7 +591,7 @@ class _ObservationPageState extends State<ObservationPage> {
                 ),
               Text(
                 o.isMapPosition
-                    ? 'Punto scelto manualmente. La mappa non misura quota o precisione GPS.'
+                    ? 'Punto scelto manualmente. La quota, se disponibile, è stimata dal modello del terreno.'
                     : o.hasPosition
                     ? 'La correzione manuale sostituisce le coordinate e rimuove quota e precisione della misura GPS precedente.'
                     : 'Puoi aggiungere la posizione anche dopo il salvataggio della foto.',
@@ -599,7 +601,7 @@ class _ObservationPageState extends State<ObservationPage> {
                 'Quota sul livello del mare',
                 o.seaLevelAltitude == null
                     ? 'Non disponibile · il rilievo non contiene una quota s.l.m. verificabile'
-                    : '${o.seaLevelAltitude!.toStringAsFixed(1)} m s.l.m.',
+                    : '${o.seaLevelAltitude!.toStringAsFixed(1)} m s.l.m.${o.isMapPosition ? " · stima del terreno" : ""}',
               ),
               info(
                 Icons.height,
@@ -608,6 +610,12 @@ class _ObservationPageState extends State<ObservationPage> {
                     ? 'Non disponibile'
                     : '±${o.seaLevelAccuracy!.toStringAsFixed(1)} m',
               ),
+              if (o.altitudeReference != null)
+                info(
+                  Icons.source_outlined,
+                  'Fonte della quota',
+                  o.altitudeReference!,
+                ),
               if (o.gpsAltitude != null)
                 info(
                   Icons.satellite_alt_outlined,
