@@ -46,6 +46,14 @@ List<String> otherBeltKeys(Map<String, dynamic> belts) => [
   ...belts.keys.where((belt) => !italicBelts.contains(belt)),
 ];
 
+/// All official units belong to the categorical profile, including the
+/// non-mountain climatic and geographical units.
+bool hasBeltProfileData(Map<String, dynamic> belts) =>
+    italicBelts.any((belt) => !BeltFrequency(belts[belt]).missing);
+
+List<String> additionalBeltKeys(Map<String, dynamic> belts) =>
+    belts.keys.where((belt) => !italicBelts.contains(belt)).toList();
+
 enum TraitGroup {
   growth('Forma di crescita'),
   photobiont('Fotobionte'),

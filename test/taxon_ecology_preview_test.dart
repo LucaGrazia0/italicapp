@@ -25,7 +25,7 @@ void main() {
         ..addFont(rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
       await font.load();
     });
-    tester.view.physicalSize = const Size(390, 1420);
+    tester.view.physicalSize = const Size(390, 1250);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -57,7 +57,7 @@ void main() {
                   ),
                   TaxonTraitSummary(taxon: taxon),
                   const Text(
-                    'Distribuzione altitudinale',
+                    'Distribuzione per fasce ed ecoregioni',
                     style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
                   TaxonAltitude(

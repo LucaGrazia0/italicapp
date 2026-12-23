@@ -37,10 +37,10 @@ Widget frame(Widget child, {bool dark = false, double scale = 1}) =>
       ),
     );
 
-List<MountainBandPainter> painters(WidgetTester tester) => tester
+List<EcologyBandPainter> painters(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .map((w) => w.painter)
-    .whereType<MountainBandPainter>()
+    .whereType<EcologyBandPainter>()
     .toList();
 
 void main() {
@@ -59,20 +59,24 @@ void main() {
         expect(frequencyColor(v, theme), frequencyColors[i]);
       }
       expect(frequencyColors.toSet().length, 9);
+      for (final color in frequencyColors) {
+        expect((color.computeLuminance() + .05) /
+            (rampLabelColor.computeLuminance() + .05), greaterThanOrEqualTo(4.5));
+      }
       expect(BeltFrequency(null).missing, true);
       expect(BeltFrequency(' ').absent, false);
       expect(BeltFrequency('unknown').unrecognized, true);
       expect(BeltFrequency('unknown').raw, 'unknown');
-      expect(hasMountainData({'Padanian area': 'common'}), false);
-      expect(hasMountainData({'Alpine belt': 'absent'}), true);
-      expect(otherBeltKeys({'new unit': 'rare'}), contains('new unit'));
-      expect(otherBeltKeys({}), isNot(contains('Alpine belt')));
+      expect(hasBeltProfileData({'Padanian area': 'common'}), true);
+      expect(hasBeltProfileData({'Alpine belt': 'absent'}), true);
+      expect(additionalBeltKeys({'new unit': 'rare'}), contains('new unit'));
+      expect(additionalBeltKeys({}), isNot(contains('Alpine belt')));
     },
   );
 
   test('Snapshot coverage and trait codes are preserved for every taxon', () {
     expect(taxa.length, 3588);
-    expect(taxa.where((t) => hasMountainData(t.belts)).length, 2922);
+    expect(taxa.where((t) => hasBeltProfileData(t.belts)).length, 2922);
     final observed = {for (final group in TraitGroup.values) group: <String>{}};
     final fields = {
       TraitGroup.growth: 'growthForm',
@@ -161,9 +165,7 @@ void main() {
           frame(TaxonAltitude(belts: alpine.belts), dark: dark, scale: 1.25),
         );
         expect(painters(tester).map((p) => p.color), [
-          frequencyColors[7],
-          frequencyColors[8],
-          frequencyColors[2],
+          for (final code in [7, 8, 3, 2, 0, 0, 0, 0, 0]) frequencyColors[code],
         ]);
         expect(find.bySemanticsLabel('Alpina: Molto comune'), findsOneWidget);
         semantics.dispose();
@@ -188,9 +190,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(painters(tester).map((p) => p.color), [
-          frequencyColors[3],
-          frequencyColors[4],
-          frequencyColors[5],
+          for (final code in [3, 4, 4, 5, 8, 5, 8, 7, 6]) frequencyColors[code],
         ]);
         expect(tester.takeException(), isNull);
       },
@@ -198,7 +198,7 @@ void main() {
   }
 
   testWidgets(
-    'Missing is hatched, absent is solid; non-mountain data falls back to matrix',
+    'Missing and unknown are distinct; absence is solid; all units are supported',
     (tester) async {
       await tester.pumpWidget(
         frame(
@@ -207,10 +207,18 @@ void main() {
           ),
         ),
       );
-      expect(painters(tester).map((p) => p.missing), [false, true, true]);
+      expect(painters(tester).map((p) => p.missing),
+          [false, true, true, true, true, true, true, true, true]);
+      expect(painters(tester).map((p) => p.unknown),
+          [false, false, false, true, false, false, false, false, false]);
       expect(painters(tester).first.color, frequencyColors[0]);
       await tester.pumpWidget(
         frame(const TaxonAltitude(belts: {'Padanian area': 'common'})),
+      );
+      expect(painters(tester).length, 9);
+      expect(painters(tester)[5].color, frequencyColors[6]);
+      await tester.pumpWidget(
+        frame(const TaxonAltitude(belts: {'new unit': 'rare'})),
       );
       expect(painters(tester), isEmpty);
       expect(find.byType(DataTable), findsOneWidget);
@@ -224,6 +232,44 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Ramp geometry, interior text and responsive legend', (tester) async {
+    for (final width in [320.0, 1000.0]) {
+      tester.view.physicalSize = Size(width, 1200);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(frame(TaxonAltitude(belts: {
+        for (final key in italicBelts) key: 'common',
+      }), scale: width == 320 ? 2 : 1));
+      await tester.pumpAndSettle();
+      final rects = [
+        for (final key in italicBelts)
+          tester.getRect(find.byKey(ValueKey('altitude-band-$key'))),
+      ];
+      for (var i = 0; i < rects.length; i++) {
+        final label = tester.getRect(find.descendant(
+          of: find.byKey(ValueKey('altitude-band-${italicBelts[i]}')),
+          matching: find.byType(Text),
+        ));
+        expect(rects[i].left, closeTo(rects.first.left, .01));
+        expect(rects[i].height, closeTo(rects.first.height, .01));
+        expect(label.right, lessThanOrEqualTo(
+            rects[i].left + rects[i].width * painters(tester)[i].topFraction));
+        if (i > 0) {
+          expect(rects[i].width, greaterThan(rects[i - 1].width));
+          expect(rects[i].top, closeTo(rects[i - 1].bottom, .01));
+        }
+      }
+      final legend = tester.getRect(find.text('Legenda ITALIC'));
+      if (width == 320) {
+        expect(legend.top, greaterThan(rects.last.bottom));
+      } else {
+        expect(legend.left, greaterThan(rects.last.right));
+      }
+      expect(tester.takeException(), isNull);
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 
   testWidgets(
     'Grouped vector indicators reveal complete original data and fit a narrow screen',

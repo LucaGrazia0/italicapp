@@ -61,7 +61,7 @@ class ItalicTaxonPage extends StatelessWidget {
             ),
             blockMaybe(context, 'Affinità climatica', taxon.climaticAffinity),
             GenusKeyLinks(genus: taxon.scientificName.split(' ').first),
-            heading(context, 'Distribuzione altitudinale'),
+            heading(context, 'Distribuzione per fasce ed ecoregioni'),
             TaxonAltitude(
               key: ValueKey(taxon.scientificName),
               belts: taxon.belts,
