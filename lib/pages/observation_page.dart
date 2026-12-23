@@ -24,12 +24,14 @@ class ObservationPage extends StatefulWidget {
     this.mapBuilder,
     this.locationCapture,
     this.imagePicker,
+    this.referenceLoader,
   });
   final Observation observation;
   final AppStore store;
   final Widget Function(Observation)? mapBuilder;
   final Future<FieldFix> Function()? locationCapture;
   final ImagePicker? imagePicker;
+  final Future<ItalicReferenceRepository> Function()? referenceLoader;
 
   @override
   State<ObservationPage> createState() => _ObservationPageState();
@@ -173,11 +175,18 @@ class _ObservationPageState extends State<ObservationPage> {
     }
   }
 
+  Future<ItalicReferenceRepository> _loadReference() async {
+    final repo = ItalicReferenceRepository();
+    await repo.load();
+    return repo;
+  }
+
   Future<void> openTaxon() async {
     final current = observation;
     try {
-      final repo = ItalicReferenceRepository();
-      await repo.load();
+      final repo = widget.referenceLoader != null
+          ? await widget.referenceLoader!()
+          : await _loadReference();
       if (!mounted) return;
       if (current.rank == IdentificationRank.genus && current.taxonGenusId != null) {
         final genus = repo.genusById(current.taxonGenusId!);

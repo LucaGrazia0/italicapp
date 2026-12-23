@@ -203,6 +203,8 @@ void main() {
     await tester.runAsync(repo.load);
     final entry = repo.genera.firstWhere((g) => g.scientificName == 'Cladonia');
     expect(entry.genusIdentifier, 'italic-genus:81');
+    expect(repo.genusById(entry.genusIdentifier), same(entry));
+    expect(repo.byId(1717), isNotNull);
     final store = MemoryStore();
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -213,15 +215,17 @@ void main() {
         rank: rank, taxonName: 'Historical name',
         taxonGenusId: rank == IdentificationRank.genus ? entry.genusIdentifier : null,
         taxonItalicId: rank == IdentificationRank.species ? 1717 : null);
-      await tester.pumpWidget(MaterialApp(key: ValueKey(rank), home: ObservationPage(store: store, observation: record)));
+      await tester.pumpWidget(MaterialApp(key: ValueKey(rank), home: ObservationPage(store: store, observation: record, referenceLoader: () async => repo)));
       await tester.pumpAndSettle();
       final action = find.byKey(const ValueKey('open-observation-taxon'));
       await tester.ensureVisible(action);
       await tester.tap(action);
       await tester.pumpAndSettle();
       if (rank == IdentificationRank.genus) {
+        expect(find.byType(ItalicGenusPage), findsOneWidget);
         expect(tester.widget<ItalicGenusPage>(find.byType(ItalicGenusPage)).genus.scientificName, 'Cladonia');
       } else {
+        expect(find.byType(ItalicTaxonPage), findsOneWidget);
         expect(tester.widget<ItalicTaxonPage>(find.byType(ItalicTaxonPage)).taxon.italicId, 1717);
       }
       await tester.pageBack();
