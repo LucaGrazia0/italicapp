@@ -1,9 +1,9 @@
-name: Italic Go native packages 0.8.26
+name: Italic Go native packages 0.8.27
 on:
   workflow_dispatch:
   push:
     branches:
-      - codex/native-0.8.26
+      - codex/native-0.8.27
 permissions:
   contents: read
 jobs:
@@ -34,27 +34,27 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Italic-Go-0.8.26-Android.apk
-          APK=dist/Italic-Go-0.8.26-Android.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Italic-Go-0.8.27-Android.apk
+          APK=dist/Italic-Go-0.8.27-Android.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$APK.signature.txt"
           "$AAPT" dump badging "$APK" | tee "$APK.badging.txt"
-          grep -F "package: name='it.italic.italicapp' versionCode='41' versionName='0.8.26'" "$APK.badging.txt"
+          grep -F "package: name='it.italic.italicapp' versionCode='42' versionName='0.8.27'" "$APK.badging.txt"
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          with zipfile.ZipFile("dist/Italic-Go-0.8.26-Android.apk") as apk:
+          with zipfile.ZipFile("dist/Italic-Go-0.8.27-Android.apk") as apk:
               assert apk.testzip() is None
               assert "lib/arm64-v8a/libapp.so" in apk.namelist()
-              for file in ("assets/italic/original_keys_v1.json",):
+              for file in ("assets/italic/original_keys_v1.json", "assets/italic/italic_checklist.json"):
                   assert apk.read("assets/flutter_assets/" + file) == Path(file).read_bytes(), file
           PY
-          (cd dist && sha256sum Italic-Go-0.8.26-Android.apk > Italic-Go-0.8.26-Android.apk.sha256)
+          (cd dist && sha256sum Italic-Go-0.8.27-Android.apk > Italic-Go-0.8.27-Android.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Italic-Go-0.8.26-Android
-          path: dist/Italic-Go-0.8.26-Android.apk*
+          name: Italic-Go-0.8.27-Android
+          path: dist/Italic-Go-0.8.27-Android.apk*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -87,16 +87,16 @@ jobs:
         run: >-
           python3 tools/package_unsigned_ipa.py
           build/ios/iphoneos/Runner.app
-          dist/Italic-Go-0.8.26-iPhone-non-firmata.ipa
-          --version 0.8.26 --build 41
+          dist/Italic-Go-0.8.27-iPhone-non-firmata.ipa
+          --version 0.8.27 --build 42
           --original-keys assets/italic/original_keys_v1.json
       - uses: actions/upload-artifact@v4
         with:
-          name: Italic-Go-0.8.26-iPhone-non-firmata
+          name: Italic-Go-0.8.27-iPhone-non-firmata
           path: |
-            dist/Italic-Go-0.8.26-iPhone-non-firmata.ipa
-            dist/Italic-Go-0.8.26-iPhone-non-firmata.ipa.json
-            dist/Italic-Go-0.8.26-iPhone-non-firmata.ipa.sha256
+            dist/Italic-Go-0.8.27-iPhone-non-firmata.ipa
+            dist/Italic-Go-0.8.27-iPhone-non-firmata.ipa.json
+            dist/Italic-Go-0.8.27-iPhone-non-firmata.ipa.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

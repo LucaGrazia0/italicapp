@@ -1,7 +1,7 @@
 class AppBrand {
   static const name = 'Italic Go';
-  static const version = '0.8.26';
-  static const build = 41;
+  static const version = '0.8.27';
+  static const build = 42;
   static const author = 'Luca Grazia';
   static const copyright = '© 2026 Luca Grazia';
   static const license = 'MIT';
