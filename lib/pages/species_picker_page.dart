@@ -5,8 +5,9 @@ import '../models/observation.dart';
 import '../services/manual_species.dart';
 
 class SpeciesPickerPage extends StatefulWidget {
-  const SpeciesPickerPage({super.key, this.selectedId, this.loadTaxa});
+  const SpeciesPickerPage({super.key, this.selectedId, this.selectedGenusId, this.loadTaxa});
   final int? selectedId;
+  final String? selectedGenusId;
   final Future<List<ItalicTaxon>> Function()? loadTaxa;
   @override
   State<SpeciesPickerPage> createState() => _SpeciesPickerPageState();
@@ -15,6 +16,8 @@ class SpeciesPickerPage extends StatefulWidget {
 class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
   final search = TextEditingController();
   List<ItalicTaxon>? taxa;
+  List<ItalicGenus> genera = [];
+  bool genusMode = false;
   bool failed = false;
   @override
   void initState() {
@@ -31,10 +34,12 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
       final List<ItalicTaxon> rows;
       if (widget.loadTaxa != null) {
         rows = await widget.loadTaxa!();
+        genera = ItalicGenus.fromTaxa(rows);
       } else {
         final repo = ItalicReferenceRepository();
         await repo.load();
         rows = repo.taxa;
+        genera = repo.genera;
       }
       if (mounted) setState(() => taxa = rows);
     } catch (_) {
@@ -52,10 +57,11 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
   Widget build(BuildContext context) {
     final query = search.text.trim().toLowerCase();
     final rows =
-        taxa
+        (genusMode ? genera : taxa)
             ?.where(
               (t) =>
                   query.isEmpty ||
+                  (t is ItalicGenus && query == '${t.scientificName.toLowerCase()} sp.') ||
                   t.scientificName.toLowerCase().contains(query) ||
                   t.synonyms.any((s) => s.toLowerCase().contains(query)) ||
                   t.italicId?.toString() == query,
@@ -63,10 +69,21 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
             .toList() ??
         [];
     return Scaffold(
-      appBar: AppBar(title: const Text('Scegli specie')),
+      appBar: AppBar(title: const Text('Scegli genere o specie')),
       body: SafeArea(
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Specie')),
+                  ButtonSegment(value: true, label: Text('Genere')),
+                ],
+                selected: {genusMode},
+                onSelectionChanged: (value) => setState(() => genusMode = value.single),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: TextField(
@@ -74,7 +91,7 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
                 controller: search,
                 autocorrect: false,
                 decoration: InputDecoration(
-                  hintText: 'Nome, sinonimo o ID',
+                  hintText: genusMode ? 'Cerca un genere' : 'Nome, sinonimo o ID',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: query.isEmpty
                       ? null
@@ -95,7 +112,7 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
             else if (rows.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('Nessuna specie trovata.'),
+                child: Text('Nessun taxon trovato.'),
               )
             else
               Expanded(
@@ -104,11 +121,12 @@ class _SpeciesPickerPageState extends State<SpeciesPickerPage> {
                   itemBuilder: (_, i) {
                     final taxon = rows[i];
                     return ListTile(
-                      key: ValueKey('pick-species-${taxon.italicId}'),
-                      title: Text(taxon.scientificName),
+                      key: ValueKey(taxon is ItalicGenus ? 'pick-genus-${taxon.scientificName}' : 'pick-species-${taxon.italicId}'),
+                      title: Text(taxon is ItalicGenus ? '${taxon.scientificName} sp.' : taxon.scientificName),
+                      subtitle: taxon is ItalicGenus ? const Text('Identificazione al genere') :
+                          (taxon.synonymMatchLabel(query) == null ? null : Text(taxon.synonymMatchLabel(query)!)),
                       trailing:
-                          widget.selectedId != null &&
-                              widget.selectedId == taxon.italicId
+                          (taxon is ItalicGenus ? widget.selectedGenusId == taxon.genusIdentifier : widget.selectedId != null && widget.selectedId == taxon.italicId)
                           ? const Icon(Icons.check_circle)
                           : const Icon(Icons.chevron_right),
                       onTap: () => Navigator.pop(context, taxon),
@@ -136,6 +154,7 @@ Future<Observation?> chooseObservationSpecies(
     MaterialPageRoute(
       builder: (_) => SpeciesPickerPage(
         selectedId: observation.taxonItalicId,
+        selectedGenusId: observation.taxonGenusId,
         loadTaxa: loadTaxa,
       ),
     ),
@@ -148,7 +167,7 @@ Future<Observation?> chooseObservationSpecies(
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Specie non salvata. Riprova.')),
+        const SnackBar(content: Text('Identificazione non salvata. Riprova.')),
       );
     }
     return null;

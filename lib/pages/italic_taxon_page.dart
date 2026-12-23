@@ -3,6 +3,8 @@ import '../data/italic_reference_repository.dart';
 import '../models/ecological_scale.dart';
 import '../widgets/official_key_link.dart';
 import '../widgets/taxon_photo_card.dart';
+import '../widgets/taxon_summary.dart';
+import '../services/taxon_presentation.dart';
 
 class ItalicTaxonPage extends StatelessWidget {
   const ItalicTaxonPage({
@@ -34,14 +36,18 @@ class ItalicTaxonPage extends StatelessWidget {
               ),
             ),
             if (taxon.italicId != null) Text('ITALIC ID ${taxon.italicId}'),
+            TaxonTraitSummary(taxon: taxon),
             TaxonPhotoCard(taxon: taxon),
             const Divider(height: 32),
-            if (taxon.description?.trim().isNotEmpty == true)
-              block(context, 'Descrizione', taxon.description!),
+            for (final section in descriptionSections(taxon.description))
+              block(context, section.title, section.text),
             if (taxon.synonyms.isNotEmpty)
               block(context, 'Sinonimi', taxon.synonyms.join('\n')),
-            blockMaybe(context, 'Distribuzione italiana', taxon.distribution),
-            blockMaybe(context, 'Nota ecologica', taxon.note),
+            if (taxon.distribution?.trim().isNotEmpty == true) ...[
+              heading(context, 'Distribuzione italiana'),
+              Card(child: RegionalDistribution(source: taxon.distribution!)),
+            ],
+            blockMaybe(context, 'Ecologia / Note', taxon.note),
             const SizedBox(height: 10),
             heading(context, 'Caratteri ed ecologia'),
             blockMaybe(context, 'Forma di crescita', taxon.growthForm),
@@ -56,8 +62,7 @@ class ItalicTaxonPage extends StatelessWidget {
             GenusKeyLinks(genus: taxon.scientificName.split(' ').first),
             if (taxon.belts.isNotEmpty) ...[
               heading(context, 'Fasce / ecoregioni'),
-              for (final e in taxon.belts.entries)
-                row(e.key, e.value.toString()),
+              BeltFrequencyMatrix(belts: taxon.belts),
             ],
             if (taxon.ecologicalScales.isNotEmpty) ...[
               heading(context, 'Scale ecologiche ITALIC'),
@@ -110,7 +115,7 @@ class ItalicTaxonPage extends StatelessWidget {
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          SelectableText(v),
+          SelectableText(v, style: const TextStyle(height: 1.5)),
         ],
       ),
     ),
@@ -125,9 +130,40 @@ class ItalicTaxonPage extends StatelessWidget {
         children: [
           Text(k, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          SelectableText(v),
+          SelectableText(v, style: const TextStyle(height: 1.5)),
         ],
       ),
     ),
   );
+}
+
+/// Local genus overview based only on the accepted checklist and official keys.
+class ItalicGenusPage extends StatelessWidget {
+  const ItalicGenusPage({super.key, required this.genus, required this.taxa});
+  final ItalicGenus genus;
+  final List<ItalicTaxon> taxa;
+
+  @override
+  Widget build(BuildContext context) {
+    final species = taxa.where((t) => t.scientificName.split(' ').first == genus.scientificName).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scheda del genere')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(genus.authorName ?? genus.scientificName, style: Theme.of(context).textTheme.headlineSmall),
+          const Text('Genere · Checklist ITALIC'),
+          GenusKeyLinks(genus: genus.scientificName),
+          Text('${species.length} taxa nella checklist'),
+          for (final taxon in species)
+            ListTile(
+              title: Text(taxon.scientificName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => ItalicTaxonPage(taxon: taxon))),
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -25,5 +25,8 @@ Observation assignSpecies(Observation original, ItalicTaxon taxon) =>
     original.copy()
       ..taxonName = taxon.scientificName
       ..taxonItalicId = taxon.italicId
-      ..rank = manualNameRank(taxon.scientificName)
+      ..taxonGenusId = taxon is ItalicGenus ? taxon.genusIdentifier : null
+      ..rank = taxon is ItalicGenus
+          ? IdentificationRank.genus
+          : manualNameRank(taxon.scientificName)
       ..identificationMethod = 'manual';

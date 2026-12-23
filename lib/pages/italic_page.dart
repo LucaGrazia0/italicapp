@@ -682,6 +682,8 @@ class _ItalicPageState extends State<ItalicPage> {
                     childrenPadding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
                     expandedAlignment: Alignment.centerLeft,
                     children: [
+                      if (taxon.synonymMatchLabel(controller.text) case final match?)
+                        Text(match),
                       for (final criterion in assessment.criteria)
                         Align(
                           alignment: Alignment.centerLeft,
@@ -729,9 +731,13 @@ class _ItalicPageState extends State<ItalicPage> {
                   style: const TextStyle(fontStyle: FontStyle.italic),
                 ),
                 subtitle: Text(
-                  selectedBelt == 'Tutte'
-                      ? 'ITALIC 8.0 • checklist nazionale'
-                      : 'Fascia: $selectedBelt • Frequenza: ${taxon.belts[selectedBelt] ?? 'non disponibile'}',
+                  [
+                    if (taxon.synonymMatchLabel(controller.text) case final match?) match,
+                    if (selectedBelt != 'Tutte')
+                      'Fascia: $selectedBelt • Frequenza: ${taxon.belts[selectedBelt] ?? 'non disponibile'}',
+                    if (selectedBelt == 'Tutte' && taxon.synonymMatchLabel(controller.text) == null)
+                      'ITALIC 8.0 • checklist nazionale',
+                  ].join('\n'),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(

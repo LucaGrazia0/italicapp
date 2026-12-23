@@ -282,7 +282,7 @@ class _DiaryPageState extends State<DiaryPage> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          o.taxonName ?? 'Scegli specie',
+                                          o.displayTaxonName ?? 'Scegli genere o specie',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -294,6 +294,8 @@ class _DiaryPageState extends State<DiaryPage> {
                                     ],
                                   ),
                                 ),
+                                if (o.taxonName != null)
+                                  Text(o.identificationRankLabel, style: Theme.of(context).textTheme.bodySmall),
                                 Text(
                                   o.positionLabel,
                                   style: Theme.of(context).textTheme.bodySmall,

@@ -1,0 +1,40 @@
+name: ITALIC GO - taxon validation
+on:
+  push:
+    branches: [codex/taxon-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter
+        run: |
+          git clone --depth 1 --branch 3.47.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 5fc346839b5d0eef006ed8404392afb4dfae428d
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Static analysis
+        id: analyze
+        run: flutter analyze --no-pub
+      - name: New taxon tests
+        if: always() && steps.analyze.outcome != 'skipped'
+        run: flutter test --no-pub test/taxon_update_test.dart test/species_picker_test.dart test/usability_update_test.dart
+      - name: Regression suite
+        if: always() && steps.analyze.outcome != 'skipped'
+        run: flutter test --no-pub --concurrency=2
+      - name: Web release build
+        if: always() && steps.analyze.outcome != 'skipped'
+        run: flutter build web --release --no-pub --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: italic-go-validated-web
+          path: build/web/
+          retention-days: 7

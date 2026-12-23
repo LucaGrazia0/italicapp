@@ -51,6 +51,7 @@ class Observation {
     this.plotId,
     this.plotPhotoKey,
     this.taxonItalicId,
+    this.taxonGenusId,
     this.observedAt,
     this.sourcePlotId,
     this.sourcePlotName,
@@ -89,6 +90,16 @@ class Observation {
   String? identificationMethod;
   String? plotId, plotPhotoKey;
   int? taxonItalicId;
+  String? taxonGenusId;
+  String? get displayTaxonName => rank == IdentificationRank.genus &&
+      taxonName != null && !RegExp(r'\bsp\.?$', caseSensitive: false).hasMatch(taxonName!.trim())
+      ? '$taxonName sp.' : taxonName;
+  String get identificationRankLabel => switch (rank) {
+    IdentificationRank.genus => 'Genere',
+    IdentificationRank.species => 'Specie',
+    IdentificationRank.family => 'Famiglia',
+    IdentificationRank.undetermined => 'Non determinato',
+  };
 
   bool get hasPosition =>
       latitude != null &&
@@ -201,6 +212,7 @@ class Observation {
     if (plotId != null) 'plotId': plotId,
     if (plotPhotoKey != null) 'plotPhotoKey': plotPhotoKey,
     if (taxonItalicId != null) 'taxonItalicId': taxonItalicId,
+    if (taxonGenusId != null) 'taxonGenusId': taxonGenusId,
   };
 
   factory Observation.fromMap(Map map) {
@@ -248,6 +260,7 @@ class Observation {
       plotId: map['plotId'] as String?,
       plotPhotoKey: map['plotPhotoKey'] as String?,
       taxonItalicId: (map['taxonItalicId'] as num?)?.toInt(),
+      taxonGenusId: map['taxonGenusId'] as String?,
     );
   }
 }

@@ -39,6 +39,18 @@ class ItalicTaxon {
   final Map<String, String> ecologyCodes;
   final Map<String, String> ecologicalTraits;
 
+  List<String> matchingSynonyms(String query) {
+    final q = query.trim().toLowerCase();
+    return q.isEmpty ? const [] : synonyms.where(
+      (s) => s.toLowerCase().contains(q),
+    ).toSet().toList();
+  }
+
+  String? synonymMatchLabel(String query) {
+    final matches = matchingSynonyms(query);
+    return matches.isEmpty ? null : 'Trovato tramite il sinonimo: ${matches.join('; ')}';
+  }
+
   factory ItalicTaxon.fromMap(Map<String, dynamic> m) => ItalicTaxon(
     scientificName: m['scientificName']?.toString() ?? '',
     italicId: (m['italicId'] as num?)?.toInt(),
@@ -67,6 +79,23 @@ class ItalicTaxon {
   );
 }
 
+/// A genus is a separate catalogue entry, never a synthetic species.
+class ItalicGenus extends ItalicTaxon {
+  const ItalicGenus({required String name, this.catalogId, this.authorName})
+      : super(scientificName: name);
+  final int? catalogId;
+  final String? authorName;
+  String get genusIdentifier => catalogId == null
+      ? 'italic-checklist-genus:$scientificName'
+      : 'italic-genus:$catalogId';
+
+  static List<ItalicGenus> fromTaxa(Iterable<ItalicTaxon> taxa,
+      {Map<String, ItalicGenus> catalogue = const {}}) {
+    final names = taxa.map((t) => t.scientificName.split(' ').first).toSet().toList()..sort();
+    return [for (final name in names) catalogue[name] ?? ItalicGenus(name: name)];
+  }
+}
+
 class ItalicSnapshotMetadata {
   const ItalicSnapshotMetadata({
     required this.source,
@@ -87,6 +116,22 @@ class ItalicReferenceRepository {
   List<ItalicTaxon> _taxa = const [];
   ItalicSnapshotMetadata? metadata;
   List<ItalicTaxon> get taxa => _taxa;
+  List<ItalicGenus> genera = const [];
+
+  ItalicTaxon? byId(int id) {
+    for (final taxon in taxa) {
+      if (taxon.italicId == id) return taxon;
+    }
+    return null;
+  }
+
+  ItalicGenus? genusById(String id) {
+    for (final genus in genera) {
+      if (genus.genusIdentifier == id ||
+          'italic-checklist-genus:${genus.scientificName}' == id) return genus;
+    }
+    return null;
+  }
 
   Future<void> load({int? revision}) async {
     final snapshot = await _cache.load((key) async {
@@ -95,6 +140,7 @@ class ItalicReferenceRepository {
       return repository;
     }, revision: revision);
     _taxa = snapshot.taxa;
+    genera = snapshot.genera;
     metadata = snapshot.metadata;
   }
 
@@ -117,6 +163,29 @@ class ItalicReferenceRepository {
             ),
           );
     _taxa = List.unmodifiable(_taxa);
+    final genusCatalogue = <String, ItalicGenus>{};
+    final ambiguousGenera = <String>{};
+    try {
+      final raw = await ScientificData.loadString(
+        'assets/italic/italic_genus_keys.json', revision: revision,
+      );
+      for (final row in (jsonDecode(raw)['keys'] as List).whereType<Map>()) {
+        final name = row['genus'] as String?;
+        if (name != null && name.isNotEmpty && !ambiguousGenera.contains(name)) {
+          if (genusCatalogue.containsKey(name)) {
+            genusCatalogue.remove(name);
+            ambiguousGenera.add(name);
+            continue;
+          }
+          genusCatalogue[name] = ItalicGenus(name: name,
+            catalogId: (row['id'] as num?)?.toInt(),
+            authorName: row['name'] as String?);
+        }
+      }
+    } catch (_) {
+      // The accepted checklist still identifies genera by their canonical names.
+    }
+    genera = List.unmodifiable(ItalicGenus.fromTaxa(_taxa, catalogue: genusCatalogue));
     metadata = ItalicSnapshotMetadata(
       source: meta['source']?.toString() ?? '',
       sourceName: meta['source_name']?.toString() ?? 'ITALIC 8.0',

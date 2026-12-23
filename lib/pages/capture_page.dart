@@ -283,9 +283,10 @@ class _CapturePageState extends State<CapturePage> {
       additionalPhotos: List.unmodifiable(additionalPhotos),
       taxonName: species?.scientificName,
       taxonItalicId: species?.italicId,
+      taxonGenusId: species is ItalicGenus ? (species as ItalicGenus).genusIdentifier : null,
       rank: species == null
           ? IdentificationRank.undetermined
-          : manualNameRank(species!.scientificName),
+          : species is ItalicGenus ? IdentificationRank.genus : manualNameRank(species!.scientificName),
       identificationMethod: species == null ? null : 'manual',
     );
     final o = mapPoint != null
@@ -547,7 +548,7 @@ class _CapturePageState extends State<CapturePage> {
             child: ListTile(
               key: const ValueKey('capture-species'),
               leading: const Icon(Icons.eco_outlined),
-              title: Text(species?.scientificName ?? 'Scegli specie'),
+              title: Text(species is ItalicGenus ? '${species!.scientificName} sp.' : species?.scientificName ?? 'Scegli genere o specie'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -570,6 +571,7 @@ class _CapturePageState extends State<CapturePage> {
                         MaterialPageRoute(
                           builder: (_) => SpeciesPickerPage(
                             selectedId: species?.italicId,
+                            selectedGenusId: species is ItalicGenus ? (species as ItalicGenus).genusIdentifier : null,
                             loadTaxa: widget.loadTaxa,
                           ),
                         ),

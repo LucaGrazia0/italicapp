@@ -75,6 +75,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('pick-species-1718')), findsNothing);
+      if (query == 'Lichen adscendens') {
+        expect(find.text('Trovato tramite il sinonimo: Lichen adscendens'), findsOneWidget);
+      }
       await tester.tap(find.byKey(const ValueKey('pick-species-1717')));
       await tester.pumpAndSettle();
       expect(chosen, same(taxa.first));
@@ -116,7 +119,7 @@ void main() {
         if (fail) {
           expect(result, isNull);
           expect(store.observations, isEmpty);
-          expect(find.text('Specie non salvata. Riprova.'), findsOneWidget);
+          expect(find.text('Identificazione non salvata. Riprova.'), findsOneWidget);
         } else {
           expect(result!.taxonItalicId, 1717);
           expect(

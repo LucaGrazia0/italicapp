@@ -12,6 +12,8 @@ import 'species_name_page.dart';
 import '../services/field_location.dart';
 import '../services/diary_navigation.dart';
 import 'species_picker_page.dart';
+import '../data/italic_reference_repository.dart';
+import 'italic_taxon_page.dart';
 
 class ObservationPage extends StatefulWidget {
   static String routeName(String id) => DiaryNavigation.observationRoute(id);
@@ -168,6 +170,34 @@ class _ObservationPageState extends State<ObservationPage> {
       if (updated != null && mounted) setState(() => observation = updated);
     } finally {
       if (mounted) setState(() => choosingSpecies = false);
+    }
+  }
+
+  Future<void> openTaxon() async {
+    final current = observation;
+    try {
+      final repo = ItalicReferenceRepository();
+      await repo.load();
+      if (!mounted) return;
+      if (current.rank == IdentificationRank.genus && current.taxonGenusId != null) {
+        final genus = repo.genusById(current.taxonGenusId!);
+        if (genus != null) {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) =>
+              ItalicGenusPage(genus: genus, taxa: repo.taxa)));
+          return;
+        }
+      } else if (current.rank == IdentificationRank.species && current.taxonItalicId != null) {
+        final taxon = repo.byId(current.taxonItalicId!);
+        if (taxon != null) {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => ItalicTaxonPage(taxon: taxon)));
+          return;
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(
+        'Scheda non disponibile per questo identificativo. Seleziona un taxon dalla checklist.',
+      )));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Catalogo ITALIC non disponibile.')));
     }
   }
 
@@ -449,14 +479,14 @@ class _ObservationPageState extends State<ObservationPage> {
                 child: ListTile(
                   key: const ValueKey('choose-observation-species'),
                   leading: const Icon(Icons.eco_outlined),
-                  title: Text(o.taxonName ?? 'Scegli specie'),
-                  subtitle: o.identificationPath == null
-                      ? null
-                      : Text(
-                          o.identificationMethod == 'manual'
-                              ? 'Nome scelto · percorso salvato'
-                              : '${o.identificationPath!.answerCount} risposte salvate',
-                        ),
+                  title: Text(o.displayTaxonName ?? 'Scegli genere o specie'),
+                  subtitle: Text([
+                    o.identificationRankLabel,
+                    if (o.identificationPath != null)
+                      o.identificationMethod == 'manual'
+                        ? 'Nome scelto · percorso salvato'
+                        : '${o.identificationPath!.answerCount} risposte salvate',
+                  ].join(' · ')),
                   trailing: const Icon(Icons.arrow_drop_down),
                   onTap:
                       editing ||
@@ -467,6 +497,13 @@ class _ObservationPageState extends State<ObservationPage> {
                       : chooseSpecies,
                 ),
               ),
+              if (o.rank == IdentificationRank.genus || o.rank == IdentificationRank.species)
+                OutlinedButton.icon(
+                  key: const ValueKey('open-observation-taxon'),
+                  onPressed: openTaxon,
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: Text(o.rank == IdentificationRank.genus ? 'Vai alla scheda del genere' : 'Vai alla scheda della specie'),
+                ),
               const SizedBox(height: 8),
               Row(
                 children: [

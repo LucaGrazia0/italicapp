@@ -25,6 +25,7 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
     text: widget.observation.taxonName ?? '',
   );
   List<ItalicTaxon> taxa = [];
+  List<ItalicGenus> genera = [];
   ItalicTaxon? selected;
   bool loading = true, busy = false;
   String? error, catalogueError;
@@ -46,10 +47,12 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
       final List<ItalicTaxon> rows;
       if (widget.loadTaxa != null) {
         rows = await widget.loadTaxa!();
+        genera = ItalicGenus.fromTaxa(rows);
       } else {
         final repo = ItalicReferenceRepository();
         await repo.load();
         rows = repo.taxa;
+        genera = repo.genera;
       }
       if (mounted) {
         setState(() {
@@ -72,10 +75,17 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
   ItalicTaxon? exactTaxon(String input) {
     if (selected != null && selected!.scientificName == input) return selected;
     final normalized = input.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final genusName = normalized.replaceFirst(RegExp(r' sp\.?$'), '');
+    for (final genus in genera) {
+      if (genus.scientificName.toLowerCase() == genusName) return genus;
+    }
+    final accepted = taxa.where((t) =>
+        t.scientificName.toLowerCase() == normalized).toList();
+    if (accepted.isNotEmpty) return accepted.length == 1 ? accepted.single : null;
     final matches = taxa
         .where(
           (t) =>
-              t.scientificName.toLowerCase() == normalized ||
+              t.synonyms.any((s) => s.toLowerCase() == normalized) ||
               RegExp(
                     r'^[^ ]+ [^ ]+',
                   ).firstMatch(t.scientificName.toLowerCase())?.group(0) ==
@@ -91,23 +101,27 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
       setState(() => error = 'Scrivi il nome da salvare.');
       return;
     }
-    if (busy) return;
+    if (busy || loading) return;
     setState(() {
       busy = true;
       error = null;
     });
     final taxon = exactTaxon(input);
-    final updated = Observation.fromMap(widget.observation.toMap())
-      ..taxonName = taxon?.scientificName ?? input
-      ..taxonItalicId = taxon?.italicId
-      ..rank = manualNameRank(taxon?.scientificName ?? input)
-      ..identificationMethod = 'manual';
+    final updated = taxon != null
+        ? assignSpecies(widget.observation, taxon)
+        : (widget.observation.copy()
+          ..taxonName = input
+          ..taxonItalicId = null
+          ..taxonGenusId = null
+          ..rank = manualNameRank(input)
+          ..identificationMethod = 'manual');
     try {
       await widget.store.save(updated);
       final original = widget.observation;
       original
         ..taxonName = updated.taxonName
         ..taxonItalicId = updated.taxonItalicId
+        ..taxonGenusId = updated.taxonGenusId
         ..rank = updated.rank
         ..identificationMethod = 'manual';
       if (mounted) Navigator.pop(context, updated);
@@ -137,7 +151,7 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
               .take(25)
               .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Scrivi nome della specie')),
+      appBar: AppBar(title: const Text('Scrivi nome del taxon')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -152,7 +166,7 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
             autocorrect: false,
             decoration: const InputDecoration(
               labelText: 'Nome scientifico',
-              hintText: 'Es. Physcia adscendens',
+              hintText: 'Es. Physcia sp. o Physcia adscendens',
               prefixIcon: Icon(Icons.edit_note),
             ),
             onChanged: (_) => setState(() => selected = null),
@@ -175,7 +189,7 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey('save-manual-species'),
-            onPressed: busy ? null : save,
+            onPressed: busy || loading ? null : save,
             icon: const Icon(Icons.save_outlined),
             label: Text(busy ? 'Salvataggio…' : 'Salva nome nel diario'),
           ),
@@ -189,6 +203,7 @@ class _SpeciesNamePageState extends State<SpeciesNamePage> {
               ListTile(
                 key: ValueKey('manual-taxon-${t.italicId}'),
                 title: Text(t.scientificName),
+                subtitle: t.synonymMatchLabel(query) == null ? null : Text(t.synonymMatchLabel(query)!),
                 trailing: selected?.italicId == t.italicId
                     ? const Icon(Icons.check_circle)
                     : const Icon(Icons.north_west),

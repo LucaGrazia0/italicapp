@@ -44,6 +44,7 @@ class _CandidateSelectionButtonState extends State<CandidateSelectionButton> {
       final original = widget.observation;
       final updated = original.copy()
         ..rank = IdentificationRank.species
+        ..taxonGenusId = null
         ..taxonItalicId = widget.taxon.italicId
         ..taxonName = widget.taxon.scientificName
         ..identificationPath = path
@@ -51,6 +52,7 @@ class _CandidateSelectionButtonState extends State<CandidateSelectionButton> {
       await widget.store.save(updated);
       original
         ..rank = updated.rank
+        ..taxonGenusId = null
         ..taxonItalicId = updated.taxonItalicId
         ..taxonName = updated.taxonName
         ..identificationPath = path
