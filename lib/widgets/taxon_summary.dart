@@ -339,6 +339,9 @@ class BeltFrequencyMatrix extends StatelessWidget {
       ...belts.keys.where((k) => !italicBelts.contains(k)),
     ];
     final colors = Theme.of(context).colorScheme;
+    final textScale = MediaQuery.textScalerOf(
+      context,
+    ).scale(1).clamp(1.0, 3.0).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -351,7 +354,7 @@ class BeltFrequencyMatrix extends StatelessWidget {
           child: DataTable(
             columnSpacing: 12,
             horizontalMargin: 8,
-            headingRowHeight: 65,
+            headingRowHeight: 65 * textScale,
             columns: [
               const DataColumn(label: Text('Fascia / ecoregione')),
               for (var i = 0; i < italicFrequencies.length; i++)
@@ -359,7 +362,7 @@ class BeltFrequencyMatrix extends StatelessWidget {
                   label: Tooltip(
                     message: italicFrequencies[i],
                     child: SizedBox(
-                      width: 76,
+                      width: 92 * textScale,
                       child: Text(
                         italicFrequencyLabels[i],
                         textAlign: TextAlign.center,
@@ -374,7 +377,12 @@ class BeltFrequencyMatrix extends StatelessWidget {
               for (final row in rows)
                 DataRow(
                   cells: [
-                    DataCell(Text(row)),
+                    DataCell(
+                      Tooltip(
+                        message: row,
+                        child: Text(beltLabels[row] ?? row),
+                      ),
+                    ),
                     for (final frequency in italicFrequencies)
                       DataCell(
                         Center(

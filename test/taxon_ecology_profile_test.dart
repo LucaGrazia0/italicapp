@@ -157,7 +157,6 @@ void main() {
           (t) => t.scientificName.startsWith('Physcia adscendens '),
         );
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
         await tester.pumpWidget(
           frame(TaxonAltitude(belts: alpine.belts), dark: dark, scale: 1.25),
         );
@@ -167,6 +166,7 @@ void main() {
           frequencyColors[2],
         ]);
         expect(find.bySemanticsLabel('Alpina: Molto comune'), findsOneWidget);
+        semantics.dispose();
         final band = find.byKey(const ValueKey('altitude-band-Alpine belt'));
         await tester.ensureVisible(band);
         await tester.tap(band);
