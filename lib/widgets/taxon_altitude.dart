@@ -269,9 +269,11 @@ class _TaxonAltitudeState extends State<TaxonAltitude> {
               children: [
                 _FrequencySwatch(value: BeltFrequency(frequency), size: 14),
                 const SizedBox(width: 5),
-                Text(
-                  BeltFrequency(frequency).label,
-                  style: Theme.of(context).textTheme.bodySmall,
+                Flexible(
+                  child: Text(
+                    BeltFrequency(frequency).label,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),

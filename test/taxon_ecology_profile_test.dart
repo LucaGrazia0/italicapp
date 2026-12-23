@@ -25,6 +25,7 @@ Widget frame(Widget child, {bool dark = false, double scale = 1}) =>
       home: Builder(
         builder: (context) => Scaffold(
           body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
             child: MediaQuery(
               data: MediaQuery.of(
                 context,

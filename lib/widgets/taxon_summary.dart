@@ -13,8 +13,9 @@ class TaxonTraitSummary extends StatelessWidget {
       for (final group in TraitGroup.values)
         group: taxonTraitIndicators(taxon, group),
     };
-    if (groups.values.every((values) => values.isEmpty))
+    if (groups.values.every((values) => values.isEmpty)) {
       return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
