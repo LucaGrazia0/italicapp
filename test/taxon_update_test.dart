@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,8 @@ import 'package:italicapp/data/italic_reference_repository.dart';
 import 'package:italicapp/data/observation_repository.dart';
 import 'package:italicapp/models/observation.dart';
 import 'package:italicapp/pages/species_name_page.dart';
+import 'package:italicapp/pages/italic_taxon_page.dart';
+import 'package:italicapp/pages/observation_page.dart';
 import 'package:italicapp/pages/species_picker_page.dart';
 import 'package:italicapp/services/manual_species.dart';
 import 'package:italicapp/services/taxon_presentation.dart';
@@ -178,5 +182,51 @@ void main() {
     expect((table.rows[1].cells.last.child as Text).data, '—');
     expect(find.byIcon(Icons.check), findsNWidgets(2));
     expect(tester.takeException(), isNull);
+  });
+  test('All catalogue descriptions and frequency classes remain intact', () {
+    final raw = jsonDecode(File('assets/italic/italic_checklist.json').readAsStringSync()) as Map;
+    String normal(String s) => s.replaceAll(RegExp(r'\s+'), '');
+    final rows = raw['taxa'] as List;
+    expect(rows.length, 3588);
+    for (final row in rows) {
+      final taxon = ItalicTaxon.fromMap(Map<String, dynamic>.from(row as Map));
+      final description = taxon.description ?? '';
+      expect(normal(descriptionSections(description).map((s) => s.text).join(' ')),
+        normal(description), reason: taxon.scientificName);
+      expect(taxon.belts.values.every((v) => italicFrequencies.contains(v)), isTrue,
+        reason: taxon.scientificName);
+    }
+  });
+
+  testWidgets('Diary navigation resolves species and genus by identifier', (tester) async {
+    final repo = ItalicReferenceRepository();
+    await tester.runAsync(repo.load);
+    final entry = repo.genera.firstWhere((g) => g.scientificName == 'Cladonia');
+    expect(entry.genusIdentifier, 'italic-genus:81');
+    final store = MemoryStore();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final rank in [IdentificationRank.genus, IdentificationRank.species]) {
+      final record = Observation(id: rank.name, createdAt: DateTime(2026),
+        rank: rank, taxonName: 'Historical name',
+        taxonGenusId: rank == IdentificationRank.genus ? entry.genusIdentifier : null,
+        taxonItalicId: rank == IdentificationRank.species ? 1717 : null);
+      await tester.pumpWidget(MaterialApp(key: ValueKey(rank), home: ObservationPage(store: store, observation: record)));
+      await tester.pumpAndSettle();
+      final action = find.byKey(const ValueKey('open-observation-taxon'));
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      if (rank == IdentificationRank.genus) {
+        expect(tester.widget<ItalicGenusPage>(find.byType(ItalicGenusPage)).genus.scientificName, 'Cladonia');
+      } else {
+        expect(tester.widget<ItalicTaxonPage>(find.byType(ItalicTaxonPage)).taxon.italicId, 1717);
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ObservationPage), findsOneWidget);
+    }
   });
 }
