@@ -4,6 +4,7 @@ import '../models/ecological_scale.dart';
 import '../widgets/official_key_link.dart';
 import '../widgets/taxon_photo_card.dart';
 import '../widgets/taxon_summary.dart';
+import '../widgets/taxon_altitude.dart';
 import '../services/taxon_presentation.dart';
 
 class ItalicTaxonPage extends StatelessWidget {
@@ -35,8 +36,8 @@ class ItalicTaxonPage extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            if (taxon.italicId != null) Text('ITALIC ID ${taxon.italicId}'),
             TaxonTraitSummary(taxon: taxon),
+            if (taxon.italicId != null) Text('ITALIC ID ${taxon.italicId}'),
             TaxonPhotoCard(taxon: taxon),
             const Divider(height: 32),
             for (final section in descriptionSections(taxon.description))
@@ -60,10 +61,11 @@ class ItalicTaxonPage extends StatelessWidget {
             ),
             blockMaybe(context, 'Affinità climatica', taxon.climaticAffinity),
             GenusKeyLinks(genus: taxon.scientificName.split(' ').first),
-            if (taxon.belts.isNotEmpty) ...[
-              heading(context, 'Fasce / ecoregioni'),
-              BeltFrequencyMatrix(belts: taxon.belts),
-            ],
+            heading(context, 'Distribuzione altitudinale'),
+            TaxonAltitude(
+              key: ValueKey(taxon.scientificName),
+              belts: taxon.belts,
+            ),
             if (taxon.ecologicalScales.isNotEmpty) ...[
               heading(context, 'Scale ecologiche ITALIC'),
               const Text(
@@ -145,13 +147,18 @@ class ItalicGenusPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final species = taxa.where((t) => t.scientificName.split(' ').first == genus.scientificName).toList();
+    final species = taxa
+        .where((t) => t.scientificName.split(' ').first == genus.scientificName)
+        .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Scheda del genere')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(genus.authorName ?? genus.scientificName, style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            genus.authorName ?? genus.scientificName,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const Text('Genere · Checklist ITALIC'),
           GenusKeyLinks(genus: genus.scientificName),
           Text('${species.length} taxa nella checklist'),
@@ -159,8 +166,12 @@ class ItalicGenusPage extends StatelessWidget {
             ListTile(
               title: Text(taxon.scientificName),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => ItalicTaxonPage(taxon: taxon))),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ItalicTaxonPage(taxon: taxon),
+                ),
+              ),
             ),
         ],
       ),
