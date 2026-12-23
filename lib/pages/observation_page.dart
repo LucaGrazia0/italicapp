@@ -480,7 +480,9 @@ class _ObservationPageState extends State<ObservationPage> {
                   key: const ValueKey('choose-observation-species'),
                   leading: const Icon(Icons.eco_outlined),
                   title: Text(o.displayTaxonName ?? 'Scegli genere o specie'),
-                  subtitle: Text([
+                  subtitle: o.identificationPath == null && (o.rank == IdentificationRank.species || o.rank == IdentificationRank.genus || o.taxonName == null)
+                      ? null
+                      : Text([
                     o.identificationRankLabel,
                     if (o.identificationPath != null)
                       o.identificationMethod == 'manual'

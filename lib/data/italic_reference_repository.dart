@@ -128,7 +128,9 @@ class ItalicReferenceRepository {
   ItalicGenus? genusById(String id) {
     for (final genus in genera) {
       if (genus.genusIdentifier == id ||
-          'italic-checklist-genus:${genus.scientificName}' == id) return genus;
+          'italic-checklist-genus:${genus.scientificName}' == id) {
+        return genus;
+      }
     }
     return null;
   }

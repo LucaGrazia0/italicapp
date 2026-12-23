@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:italicapp/data/italic_reference_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:italicapp/pages/italic_page.dart';
 import 'package:italicapp/theme/app_theme.dart';
@@ -92,13 +92,14 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1000, 2200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.runAsync(() async {
+      // Load all catalogue assets, including the genus index, in real async time.
+      await ItalicReferenceRepository().load();
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(body: ItalicPage()),
         ),
       );
-      await rootBundle.loadString('assets/italic/italic_checklist.json');
       await Future<void>.delayed(Duration.zero);
     });
     await tester.pumpAndSettle();
