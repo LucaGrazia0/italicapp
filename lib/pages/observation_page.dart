@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/map_position.dart';
+
 import 'package:flutter/services.dart';
+
 import '../app_store.dart';
 import '../models/observation.dart';
 import '../widgets/photo_view.dart';
@@ -207,25 +210,41 @@ class _ObservationPageState extends State<ObservationPage> {
           ? await widget.referenceLoader!()
           : await _loadReference();
       if (!mounted) return;
-      if (current.rank == IdentificationRank.genus && current.taxonGenusId != null) {
+      if (current.rank == IdentificationRank.genus &&
+          current.taxonGenusId != null) {
         final genus = repo.genusById(current.taxonGenusId!);
         if (genus != null) {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) =>
-              ItalicGenusPage(genus: genus, taxa: repo.taxa)));
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ItalicGenusPage(genus: genus, taxa: repo.taxa),
+            ),
+          );
           return;
         }
-      } else if (current.rank == IdentificationRank.species && current.taxonItalicId != null) {
+      } else if (current.rank == IdentificationRank.species &&
+          current.taxonItalicId != null) {
         final taxon = repo.byId(current.taxonItalicId!);
         if (taxon != null) {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => ItalicTaxonPage(taxon: taxon)));
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ItalicTaxonPage(taxon: taxon)),
+          );
           return;
         }
       }
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(
-        'Scheda non disponibile per questo identificativo. Seleziona un taxon dalla checklist.',
-      )));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Scheda non disponibile per questo identificativo. Seleziona un taxon dalla checklist.',
+          ),
+        ),
+      );
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Catalogo ITALIC non disponibile.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Catalogo ITALIC non disponibile.')),
+        );
     }
   }
 
@@ -401,35 +420,6 @@ class _ObservationPageState extends State<ObservationPage> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              OutlinedButton.icon(
-                key: const ValueKey('observation-inaturalist'),
-                onPressed: editing || savingPosition || addingPhotos
-                    ? null
-                    : () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => INaturalistSharePage(
-                              observations: [o],
-                              dataset: FieldDataset(
-                                observations: [o],
-                                plots: widget.store.plots,
-                                regions: widget.store.regions,
-                              ),
-                            ),
-                          ),
-                        );
-                        if (mounted) refreshINaturalistStatus();
-                      },
-                icon: const Icon(Icons.cloud_upload_outlined),
-                label: Text(
-                  inatStatus?['complete'] == true
-                      ? 'Pubblicata su iNaturalist · ${inatStatus!['remoteId']}'
-                      : inatStatus != null
-                      ? 'Invio iNaturalist incompleto'
-                      : 'Invia a iNaturalist',
-                ),
-              ),
               if (o.plotId != null && widget.store.plotById(o.plotId!) != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -537,15 +527,21 @@ class _ObservationPageState extends State<ObservationPage> {
                   key: const ValueKey('choose-observation-species'),
                   leading: const Icon(Icons.eco_outlined),
                   title: Text(o.displayTaxonName ?? 'Scegli genere o specie'),
-                  subtitle: o.identificationPath == null && (o.rank == IdentificationRank.species || o.rank == IdentificationRank.genus || o.taxonName == null)
+                  subtitle:
+                      o.identificationPath == null &&
+                          (o.rank == IdentificationRank.species ||
+                              o.rank == IdentificationRank.genus ||
+                              o.taxonName == null)
                       ? null
-                      : Text([
-                    o.identificationRankLabel,
-                    if (o.identificationPath != null)
-                      o.identificationMethod == 'manual'
-                        ? 'Nome scelto · percorso salvato'
-                        : '${o.identificationPath!.answerCount} risposte salvate',
-                  ].join(' · ')),
+                      : Text(
+                          [
+                            o.identificationRankLabel,
+                            if (o.identificationPath != null)
+                              o.identificationMethod == 'manual'
+                                  ? 'Nome scelto · percorso salvato'
+                                  : '${o.identificationPath!.answerCount} risposte salvate',
+                          ].join(' · '),
+                        ),
                   trailing: const Icon(Icons.arrow_drop_down),
                   onTap:
                       editing ||
@@ -556,12 +552,17 @@ class _ObservationPageState extends State<ObservationPage> {
                       : chooseSpecies,
                 ),
               ),
-              if (o.rank == IdentificationRank.genus || o.rank == IdentificationRank.species)
+              if (o.rank == IdentificationRank.genus ||
+                  o.rank == IdentificationRank.species)
                 OutlinedButton.icon(
                   key: const ValueKey('open-observation-taxon'),
                   onPressed: openTaxon,
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: Text(o.rank == IdentificationRank.genus ? 'Vai alla scheda del genere' : 'Vai alla scheda della specie'),
+                  label: Text(
+                    o.rank == IdentificationRank.genus
+                        ? 'Vai alla scheda del genere'
+                        : 'Vai alla scheda della specie',
+                  ),
                 ),
               const SizedBox(height: 8),
               Row(
@@ -771,6 +772,36 @@ class _ObservationPageState extends State<ObservationPage> {
                   'Note',
                   o.notes.isEmpty ? 'Nessuna nota' : o.notes,
                 ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const ValueKey('observation-inaturalist'),
+                onPressed: editing || savingPosition || addingPhotos
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => INaturalistSharePage(
+                              observations: [o],
+                              dataset: FieldDataset(
+                                observations: [o],
+                                plots: widget.store.plots,
+                                regions: widget.store.regions,
+                              ),
+                            ),
+                          ),
+                        );
+                        if (mounted) refreshINaturalistStatus();
+                      },
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: Text(
+                  inatStatus?['complete'] == true
+                      ? 'Pubblicata su iNaturalist · ${inatStatus!['remoteId']}'
+                      : inatStatus != null
+                      ? 'Invio iNaturalist incompleto'
+                      : 'Invia a iNaturalist',
+                ),
+              ),
             ],
           ),
         ),

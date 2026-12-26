@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/map_position.dart';
 import '../app_store.dart';
 import '../models/field_plot.dart';
@@ -207,8 +208,7 @@ class _PlotFormPageState extends State<PlotFormPage> {
     } catch (e) {
       if (mounted && ticket == request) {
         setState(
-          () => error =
-              'Posizione non acquisita. Puoi salvare il plot e aggiungerla in seguito.',
+          () => error = 'Posizione non acquisita. Puoi salvare il plot e aggiungerla in seguito.',
         );
       }
     } finally {
@@ -307,10 +307,8 @@ class _PlotFormPageState extends State<PlotFormPage> {
         children: [
           Text(
             'Un rilievo, tutte le tue specie',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: AppTheme.forest,
-            ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800, color: AppTheme.forest),
           ),
           const SizedBox(height: 8),
           const Text(
@@ -692,8 +690,7 @@ class _PlotPageState extends State<PlotPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Foto non caricate. Controlla i permessi e riprova dalla galleria.',
+          () => error = 'Foto non caricate. Controlla i permessi e riprova dalla galleria.',
         );
       }
     } finally {
@@ -772,8 +769,7 @@ class _PlotPageState extends State<PlotPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Eliminazione non completata. Riapri il diario per riprendere l’operazione.',
+          () => error = 'Eliminazione non completata. Riapri il diario per riprendere l’operazione.',
         );
       }
     } finally {
@@ -851,8 +847,7 @@ class _PlotPageState extends State<PlotPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Lista non copiata. Il plot di destinazione resta conservato. Riprova.',
+          () => error = 'Lista non copiata. Il plot di destinazione resta conservato. Riprova.',
         );
       }
     } finally {
@@ -972,27 +967,6 @@ class _PlotPageState extends State<PlotPage> {
                 child: Text(plot.notes),
               ),
             const SizedBox(height: 20),
-            OutlinedButton.icon(
-              key: const ValueKey('plot-inaturalist'),
-              onPressed: busy
-                  ? null
-                  : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => INaturalistSharePage(
-                          observations: photos,
-                          dataset: FieldDataset(
-                            observations: photos,
-                            plots: [plot],
-                            regions: widget.store.regions,
-                          ),
-                        ),
-                      ),
-                    ),
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Invia osservazioni del plot a iNaturalist'),
-            ),
-            const SizedBox(height: 12),
             SegmentedButton<bool>(
               key: const ValueKey('plot-sections'),
               segments: [
@@ -1183,6 +1157,28 @@ class _PlotPageState extends State<PlotPage> {
                 },
               ),
             ],
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('plot-inaturalist'),
+              onPressed: busy
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => INaturalistSharePage(
+                          observations: photos,
+                          dataset: FieldDataset(
+                            observations: photos,
+                            plots: [plot],
+                            regions: widget.store.regions,
+                          ),
+                        ),
+                      ),
+                    ),
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Invia osservazioni del plot a iNaturalist'),
+            ),
+            const SizedBox(height: 12),
           ],
         ),
       );

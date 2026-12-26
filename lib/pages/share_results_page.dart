@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../app_store.dart';
 import '../services/field_dataset.dart';
+import '../services/inaturalist_upload.dart';
 import 'dataset_export_page.dart';
 import 'inaturalist_share_page.dart';
 import 'observation_export_page.dart';
@@ -34,7 +36,9 @@ class ShareResultsPage extends StatelessWidget {
           open: () {
             final data = FieldDataset.fromStore(store);
             return INaturalistSharePage(
-              observations: data.observations,
+              observations: data.observations
+                  .map((o) => inaturalistEffective(o, data))
+                  .toList(),
               dataset: data,
               sender: sender,
             );

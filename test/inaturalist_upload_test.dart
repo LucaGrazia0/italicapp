@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,8 @@ import 'package:italicapp/services/inaturalist_auth.dart';
 import 'package:italicapp/services/inaturalist_photo.dart';
 import 'package:italicapp/services/inaturalist_upload.dart';
 import 'package:italicapp/widgets/inaturalist_connection.dart';
-import 'field_update_test.dart' show samplePlot, samplePhoto;
+
+import 'field_update_test.dart' show day, samplePlot, samplePhoto;
 
 class Credentials implements INaturalistCredentials {
   INaturalistSession? value;
@@ -182,20 +184,17 @@ class PreviewUploader extends INaturalistUploader {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test(
-    'An export job can cross the worker-isolate boundary with real photos and plot data',
-    () async {
-      final data = FieldDataset(
-        observations: [samplePhoto('job')],
-        plots: [samplePlot()],
-      );
-      final file = await buildDatasetExport(
-        DatasetExportJob(data, forINaturalist: true, includeGps: true),
-      );
-      expect(file.name, 'Italic-Go-iNaturalist-DoLichens.zip');
-      expect(file.bytes.take(2), [80, 75]);
-    },
-  );
+  test('An export job can cross the worker-isolate boundary with real photos and plot data', () async {
+    final data = FieldDataset(
+      observations: [samplePhoto('job')],
+      plots: [samplePlot()],
+    );
+    final file = await buildDatasetExport(
+      DatasetExportJob(data, forINaturalist: true, includeGps: true),
+    );
+    expect(file.name, 'Italic-Go-iNaturalist-DoLichens.zip');
+    expect(file.bytes.take(2), [80, 75]);
+  });
   testWidgets(
     'Direct upload waits for explicit confirmation and cancellation sends nothing',
     (tester) async {
@@ -249,36 +248,30 @@ void main() {
       );
     },
   );
-  test(
-    'API payload uses the corrected position, uncertainty, date and name; no invented taxon ID',
-    () {
-      final o = samplePhoto('a').withMapPosition(
-        -30.125,
-        -70.5,
-        uncertaintyInMeters: 82,
-      )..seaLevelAltitude = 1500;
-      final data = FieldDataset(observations: [o], plots: []);
-      final payload = inaturalistObservationPayload(o, data, includeGps: true);
-      expect(payload['species_guess'], o.taxonName);
-      expect(payload['latitude'], -30.125);
-      expect(payload['longitude'], -70.5);
-      expect(payload['positional_accuracy'], 82);
-      expect(
-        payload['observed_on_string'],
-        contains(o.eventDate.toIso8601String()),
-      );
-      expect(payload, isNot(contains('taxon_id')));
-      expect(payload['geoprivacy'], 'private');
-      expect(
-        payload['description'],
-        contains('scientificName: ${o.taxonName}'),
-      );
-      expect(payload['description'], isNot(contains('-30.125')));
-      final hidden = inaturalistObservationPayload(o, data, includeGps: false);
-      expect(hidden.keys, isNot(contains('latitude')));
-      expect(hidden.keys, isNot(contains('positional_accuracy')));
-    },
-  );
+  test('API payload uses the corrected position, uncertainty, date and name; no invented taxon ID', () {
+    final o = samplePhoto('a').withMapPosition(
+      -30.125,
+      -70.5,
+      uncertaintyInMeters: 82,
+    )..seaLevelAltitude = 1500;
+    final data = FieldDataset(observations: [o], plots: []);
+    final payload = inaturalistObservationPayload(o, data, includeGps: true);
+    expect(payload['species_guess'], o.taxonName);
+    expect(payload['latitude'], -30.125);
+    expect(payload['longitude'], -70.5);
+    expect(payload['positional_accuracy'], 82);
+    expect(
+      payload['observed_on_string'],
+      contains(o.eventDate.toIso8601String()),
+    );
+    expect(payload, isNot(contains('taxon_id')));
+    expect(payload['geoprivacy'], 'private');
+    expect(payload['description'], contains('scientificName: ${o.taxonName}'));
+    expect(payload['description'], isNot(contains('-30.125')));
+    final hidden = inaturalistObservationPayload(o, data, includeGps: false);
+    expect(hidden.keys, isNot(contains('latitude')));
+    expect(hidden.keys, isNot(contains('positional_accuracy')));
+  });
   test(
     'Plot photos inherit only the documented plot date / point / uncertainty',
     () {
@@ -296,26 +289,23 @@ void main() {
       expect(payload['positional_accuracy'], 50);
     },
   );
-  test(
-    'API creates one observation and attaches the photo, then returns the saved link',
-    () async {
-      final f = Fixture(), uploader = f.uploader();
-      addTearDown(f.repository.close);
-      final result = await uploader.send(f.observation, f.data);
-      expect(
-        result.url.toString(),
-        'https://www.inaturalist.org/observations/123',
-      );
-      expect(f.payload!['latitude'], f.observation.latitude);
-      expect(f.payload!['species_guess'], f.observation.taxonName);
-      expect(f.creates, 1);
-      expect(f.photos, 1);
-      final again = await uploader.send(f.observation, f.data);
-      expect(again.alreadySent, true);
-      expect(f.creates, 1);
-      expect(f.photos, 1);
-    },
-  );
+  test('API creates one observation and attaches the photo, then returns the saved link', () async {
+    final f = Fixture(), uploader = f.uploader();
+    addTearDown(f.repository.close);
+    final result = await uploader.send(f.observation, f.data);
+    expect(
+      result.url.toString(),
+      'https://www.inaturalist.org/observations/123',
+    );
+    expect(f.payload!['latitude'], f.observation.latitude);
+    expect(f.payload!['species_guess'], f.observation.taxonName);
+    expect(f.creates, 1);
+    expect(f.photos, 1);
+    final again = await uploader.send(f.observation, f.data);
+    expect(again.alreadySent, true);
+    expect(f.creates, 1);
+    expect(f.photos, 1);
+  });
   test(
     'Lost create response is reconciled with UUID without creating a duplicate',
     () async {
@@ -347,32 +337,29 @@ void main() {
       expect(f.photos, 1);
     },
   );
-  test(
-    'Unconfirmed create stays pending; an empty read never triggers another POST',
-    () async {
-      final f = Fixture()..loseCreate = true;
-      addTearDown(f.repository.close);
-      await expectLater(
-        f.uploader().send(f.observation, f.data),
-        throwsA(isA<TimeoutException>()),
-      );
-      var writes = 0;
-      final retry = INaturalistUploader(
-        auth: f.auth,
-        repository: f.repository,
-        preparePhoto: (b) async => b,
-        client: MockClient((request) async {
-          if (request.method != 'GET') writes++;
-          return http.Response('{"results":[]}', 200);
-        }),
-      );
-      await expectLater(
-        retry.send(f.observation, f.data),
-        throwsA(isA<INaturalistFailure>()),
-      );
-      expect(writes, 0);
-    },
-  );
+  test('Unconfirmed create stays pending; an empty read never triggers another POST', () async {
+    final f = Fixture()..loseCreate = true;
+    addTearDown(f.repository.close);
+    await expectLater(
+      f.uploader().send(f.observation, f.data),
+      throwsA(isA<TimeoutException>()),
+    );
+    var writes = 0;
+    final retry = INaturalistUploader(
+      auth: f.auth,
+      repository: f.repository,
+      preparePhoto: (b) async => b,
+      client: MockClient((request) async {
+        if (request.method != 'GET') writes++;
+        return http.Response('{"results":[]}', 200);
+      }),
+    );
+    await expectLater(
+      retry.send(f.observation, f.data),
+      throwsA(isA<INaturalistFailure>()),
+    );
+    expect(writes, 0);
+  });
   test(
     'Three photos: resume only missing uploads after rate limiting',
     () async {
@@ -425,68 +412,62 @@ void main() {
       expect(payload['taxon_id'], isNull);
     },
   );
-  test(
-    'Description update preserves attachments and refuses conflicting remote edits',
-    () async {
-      final f = Fixture();
-      addTearDown(f.repository.close);
-      final uploader = f.uploader();
-      await uploader.send(f.observation, f.data);
-      final updated = {...f.data, 'description': 'Nuove note'};
-      await uploader.updateDescription(f.observation, updated);
-      expect(f.payload!['description'], 'Nuove note');
-      expect(f.attachments.length, 1);
-      f.payload!['description'] = 'Modifica sul sito';
-      await expectLater(
-        uploader.updateDescription(f.observation, {
-          ...updated,
-          'description': 'Altre note',
-        }),
-        throwsA(isA<INaturalistFailure>()),
-      );
-      expect(f.payload!['description'], 'Modifica sul sito');
-    },
-  );
-  test(
-    'Manual point uses its own uncertainty; explicit taxon lookup never picks ambiguous matches',
-    () async {
-      final f = Fixture();
-      final o = f.observation.withMapPosition(
-        46.1,
-        10.1,
-        uncertaintyInMeters: 35.4,
-      );
-      o.horizontalAccuracy = 1;
-      final payload = inaturalistObservationPayload(
-        o,
-        FieldDataset(observations: [o], plots: [samplePlot()]),
-        includeGps: true,
-      );
-      expect(payload['latitude'], 46.1);
-      expect(payload['positional_accuracy'], 36);
-      expect(payload['description'], contains('35.4'));
-      final uploader = INaturalistUploader(
-        auth: f.auth,
-        client: MockClient(
-          (_) async => http.Response(
-            jsonEncode({
-              'results': [
-                for (var i = 1; i <= 2; i++)
-                  {
-                    'id': i,
-                    'name': o.taxonName,
-                    'rank': 'species',
-                    'is_active': true,
-                  },
-              ],
-            }),
-            200,
-          ),
+  test('Description update preserves attachments and refuses conflicting remote edits', () async {
+    final f = Fixture();
+    addTearDown(f.repository.close);
+    final uploader = f.uploader();
+    await uploader.send(f.observation, f.data);
+    final updated = {...f.data, 'description': 'Nuove note'};
+    await uploader.updateDescription(f.observation, updated);
+    expect(f.payload!['description'], 'Nuove note');
+    expect(f.attachments.length, 1);
+    f.payload!['description'] = 'Modifica sul sito';
+    await expectLater(
+      uploader.updateDescription(f.observation, {
+        ...updated,
+        'description': 'Altre note',
+      }),
+      throwsA(isA<INaturalistFailure>()),
+    );
+    expect(f.payload!['description'], 'Modifica sul sito');
+  });
+  test('Manual point uses its own uncertainty; explicit taxon lookup never picks ambiguous matches', () async {
+    final f = Fixture();
+    final o = f.observation.withMapPosition(
+      46.1,
+      10.1,
+      uncertaintyInMeters: 35.4,
+    );
+    o.horizontalAccuracy = 1;
+    final payload = inaturalistObservationPayload(
+      o,
+      FieldDataset(observations: [o], plots: [samplePlot()]),
+      includeGps: true,
+    );
+    expect(payload['latitude'], 46.1);
+    expect(payload['positional_accuracy'], 36);
+    expect(payload['description'], contains('35.4'));
+    final uploader = INaturalistUploader(
+      auth: f.auth,
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'results': [
+              for (var i = 1; i <= 2; i++)
+                {
+                  'id': i,
+                  'name': o.taxonName,
+                  'rank': 'species',
+                  'is_active': true,
+                },
+            ],
+          }),
+          200,
         ),
-      );
-      expect(await uploader.exactTaxon(o), isNull);
-    },
-  );
+      ),
+    );
+    expect(await uploader.exactTaxon(o), isNull);
+  });
   test('No coordinates, unknown uncertainty or altitude are not invented', () {
     final o = Observation(id: 'unknown', createdAt: day);
     final payload = inaturalistObservationPayload(
@@ -622,15 +603,12 @@ void main() {
       );
     },
   );
-  test(
-    'Changing metadata reuses the photo allocation and leaves the original unchanged',
-    () {
-      final o = samplePhoto('copy'),
-          changed = o.copy({'taxonName': 'New species'});
-      expect(identical(changed.photoBytes, o.photoBytes), true);
-      expect(o.taxonName, isNot('New species'));
-    },
-  );
+  test('Changing metadata reuses the photo allocation and leaves the original unchanged', () {
+    final o = samplePhoto('copy'),
+        changed = o.copy({'taxonName': 'New species'});
+    expect(identical(changed.photoBytes, o.photoBytes), true);
+    expect(o.taxonName, isNot('New species'));
+  });
   testWidgets(
     'Upload copy is decodable PNG without EXIF and never changes original bytes',
     (tester) async {

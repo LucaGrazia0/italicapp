@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../app_store.dart';
 import '../services/field_dataset.dart';
+import '../services/inaturalist_upload.dart';
 import '../services/dataset_export_jobs.dart';
 import 'inaturalist_share_page.dart';
 import 'observation_export_page.dart';
@@ -68,8 +70,7 @@ class _DatasetExportPageState extends State<DatasetExportPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Esportazione non completata. Riprova, eventualmente escludendo le foto.',
+          () => error = 'Esportazione non completata. Riprova, eventualmente escludendo le foto.',
         );
       }
     } finally {
@@ -183,7 +184,9 @@ class _DatasetExportPageState extends State<DatasetExportPage> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => INaturalistSharePage(
-                      observations: data.observations,
+                      observations: data.observations
+                          .map((o) => inaturalistEffective(o, data))
+                          .toList(),
                       sender: widget.sender,
                       dataset: data,
                       recordedBy: observer.text,
