@@ -1,13 +1,38 @@
-name: Italic Go native packages 0.8.28
+name: Italic Go native packages 0.8.29
 on:
   workflow_dispatch:
   push:
     branches:
-      - codex/native-0.8.28
+      - codex/native-0.8.29
 permissions:
   contents: read
 jobs:
+  tests:
+    if: github.ref == 'refs/heads/codex/native-0.8.29'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter
+        run: |
+          git clone --depth 1 --branch 3.47.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 5fc346839b5d0eef006ed8404392afb4dfae428d
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+      - name: iNaturalist tests
+        if: ${{ !cancelled() }}
+        run: flutter test --no-pub test/inaturalist_upload_test.dart
+      - name: Complete Flutter test suite
+        if: ${{ !cancelled() }}
+        run: flutter test --no-pub
   android:
+    if: github.ref == 'refs/heads/codex/native-0.8.29'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -34,31 +59,32 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Italic-Go-0.8.28-Android.apk
-          APK=dist/Italic-Go-0.8.28-Android.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Italic-Go-0.8.29-Android.apk
+          APK=dist/Italic-Go-0.8.29-Android.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$APK.signature.txt"
           "$AAPT" dump badging "$APK" | tee "$APK.badging.txt"
-          grep -F "package: name='it.italic.italicapp' versionCode='43' versionName='0.8.28'" "$APK.badging.txt"
+          grep -F "package: name='it.italic.italicapp' versionCode='44' versionName='0.8.29'" "$APK.badging.txt"
           python3 - <<'PY'
           import zipfile
           from pathlib import Path
-          with zipfile.ZipFile("dist/Italic-Go-0.8.28-Android.apk") as apk:
+          with zipfile.ZipFile("dist/Italic-Go-0.8.29-Android.apk") as apk:
               assert apk.testzip() is None
               assert "lib/arm64-v8a/libapp.so" in apk.namelist()
               for file in ("assets/italic/original_keys_v1.json", "assets/italic/italic_checklist.json"):
                   assert apk.read("assets/flutter_assets/" + file) == Path(file).read_bytes(), file
           PY
-          (cd dist && sha256sum Italic-Go-0.8.28-Android.apk > Italic-Go-0.8.28-Android.apk.sha256)
+          (cd dist && sha256sum Italic-Go-0.8.29-Android.apk > Italic-Go-0.8.29-Android.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: Italic-Go-0.8.28-Android
-          path: dist/Italic-Go-0.8.28-Android.apk*
+          name: Italic-Go-0.8.29-Android
+          path: dist/Italic-Go-0.8.29-Android.apk*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
   ios:
+    if: github.ref == 'refs/heads/codex/native-0.8.29'
     runs-on: macos-15-intel
     timeout-minutes: 25
     env:
@@ -89,16 +115,16 @@ jobs:
         run: >-
           python3 tools/package_unsigned_ipa.py
           build/ios/iphoneos/Runner.app
-          dist/Italic-Go-0.8.28-iPhone-non-firmata.ipa
-          --version 0.8.28 --build 43
+          dist/Italic-Go-0.8.29-iPhone-non-firmata.ipa
+          --version 0.8.29 --build 44
           --original-keys assets/italic/original_keys_v1.json
       - uses: actions/upload-artifact@v4
         with:
-          name: Italic-Go-0.8.28-iPhone-non-firmata
+          name: Italic-Go-0.8.29-iPhone-non-firmata
           path: |
-            dist/Italic-Go-0.8.28-iPhone-non-firmata.ipa
-            dist/Italic-Go-0.8.28-iPhone-non-firmata.ipa.json
-            dist/Italic-Go-0.8.28-iPhone-non-firmata.ipa.sha256
+            dist/Italic-Go-0.8.29-iPhone-non-firmata.ipa
+            dist/Italic-Go-0.8.29-iPhone-non-firmata.ipa.json
+            dist/Italic-Go-0.8.29-iPhone-non-firmata.ipa.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

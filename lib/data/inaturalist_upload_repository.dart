@@ -1,7 +1,8 @@
 import 'package:idb_shim/idb.dart';
 import 'observation_database.dart';
 
-/// Upload checkpoints contain IDs only. Credentials live in secure storage and
+/// Upload checkpoints contain IDs, hashes, option flags and status only.
+/// Credentials live in secure storage and
 /// the diary schema and original photos are never changed by sharing.
 class INaturalistUploadRepository {
   INaturalistUploadRepository({this.factory});

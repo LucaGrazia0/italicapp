@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -34,7 +35,43 @@ class INaturalistSharePage extends StatefulWidget {
 }
 
 class _INaturalistSharePageState extends State<INaturalistSharePage> {
-  bool busy = false, includeGps = false;
+  bool busy = false, includeGps = false, includeFreeText = false;
+  final selected = <String>{};
+  final statuses = <String, Map<String, Object?>>{};
+  int? statusAccount;
+  bool loadingStatuses = false;
+  Future<void> loadStatuses() async {
+    final account = auth.session?.userId;
+    if (account == null || loadingStatuses) return;
+    loadingStatuses = true;
+    try {
+      final loaded = <String, Map<String, Object?>>{};
+      for (final o in widget.observations) {
+        final value = await uploader.status(o);
+        if (value != null) loaded[o.id] = value;
+      }
+      if (mounted && auth.session?.userId == account)
+        setState(() {
+          statuses
+            ..clear()
+            ..addAll(loaded);
+          statusAccount = account;
+          sent.clear();
+          for (final entry in loaded.entries) {
+            final id = entry.value['remoteId'];
+            if (id is int)
+              sent[entry.key] = Uri.parse(
+                'https://www.inaturalist.org/observations/$id',
+              );
+          }
+        });
+    } catch (_) {
+      /* A missing local journal must not prevent preview. */
+    } finally {
+      loadingStatuses = false;
+    }
+  }
+
   ItalianRegions? regions;
   INaturalistAuth get auth => widget.auth ?? INaturalistAuth.shared;
   late final INaturalistUploader uploader =
@@ -46,6 +83,7 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
     super.initState();
     regions = widget.dataset?.regions;
     auth.addListener(refresh);
+    auth.load().then((_) => loadStatuses()).catchError((Object _) {});
     ItalianRegions.load()
         .then((value) {
           if (mounted) setState(() => regions = value);
@@ -54,7 +92,14 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
   }
 
   void refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      if (statusAccount != auth.session?.userId) {
+        statuses.clear();
+        sent.clear();
+      }
+    });
+    loadStatuses();
   }
 
   @override
@@ -64,64 +109,291 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
   }
 
   Future<void> publish(Observation observation) async {
-    final payload = inaturalistObservationPayload(
+    final account = auth.session?.userId;
+    if (account == null) return;
+    final effective = inaturalistEffective(observation, data);
+    final photos = observation.photos.where((p) => p.bytes.isNotEmpty).toList();
+    final journal = statuses[observation.id];
+    final previousHashes = (journal?['photoHashes'] as List?)?.toList();
+    final chosen = <int>{};
+    for (var i = 0; i < photos.length; i++) {
+      if (previousHashes == null) {
+        chosen.add(i);
+      } else if (previousHashes.remove(
+        sha256.convert(photos[i].bytes).toString(),
+      )) {
+        chosen.add(i);
+      }
+    }
+    final plot = data.plots
+        .where((p) => p.id == (observation.plotId ?? observation.sourcePlotId))
+        .firstOrNull;
+    bool gps = journal?['includesGps'] as bool? ?? includeGps,
+        freeText = journal?['includesFreeText'] as bool? ?? includeFreeText,
+        searching = false;
+    String? taxonMessage;
+    bool updateExisting = false;
+    int? taxonId = journal?['taxonId'] as int?;
+    var visibility = journal == null
+        ? privacy
+        : switch (journal['privacy']) {
+            'private' => INaturalistPrivacy.private,
+            'obscured' => INaturalistPrivacy.obscured,
+            _ => INaturalistPrivacy.open,
+          };
+    Map<String, Object?> payload() => inaturalistObservationPayload(
       observation,
       data,
-      includeGps: includeGps,
-      privacy: privacy,
+      includeGps: gps,
+      privacy: visibility,
       recordedBy: widget.recordedBy,
       identifiedBy: widget.identifiedBy,
+      includeFreeText: freeText,
+      verifiedTaxonId: taxonId,
     );
-    final point = includeGps && data.effective(observation).hasPosition;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Invia a iNaturalist'),
-        content: SingleChildScrollView(
-          child: Text(
-            [
-              'Account: ${auth.session?.login}',
-              observation.taxonName ?? 'Specie da determinare',
-              'Data: ${data.effective(observation).eventDate}',
-              if (point)
-                'Coordinate: ${payload['latitude']}, ${payload['longitude']}',
-              if (payload['positional_accuracy'] != null)
-                'Incertezza: ${payload['positional_accuracy']} m',
-              if (!point) 'Senza coordinate',
-              'Visibilità: ${privacyLabel(privacy)}',
-              'Foto e scheda DoLichens incluse. Il nome è una determinazione da verificare su iNaturalist.',
-            ].join('\n\n'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          title: const Text('Invia a iNaturalist'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Account: ${auth.session?.login}'),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Identificazione',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  Text(
+                    '${observation.displayTaxonName ?? 'Non determinato'} · ${observation.identificationRankLabel}',
+                  ),
+                  if (observation.rank != IdentificationRank.undetermined)
+                    TextButton.icon(
+                      onPressed: searching
+                          ? null
+                          : () async {
+                              update(() {
+                                searching = true;
+                                taxonId = null;
+                                taxonMessage = null;
+                              });
+                              try {
+                                final match = await uploader.exactTaxon(
+                                  observation,
+                                );
+                                if (!ctx.mounted) return;
+                                update(() {
+                                  taxonMessage = match == null
+                                      ? 'Nessuna corrispondenza univoca: invio del nome originale.'
+                                      : 'Corrispondenza: ${match['name']} (${match['rank']})';
+                                  taxonId = match?['id'] as int?;
+                                });
+                              } catch (_) {
+                                if (ctx.mounted)
+                                  update(
+                                    () => taxonMessage =
+                                        'Ricerca non disponibile: puoi inviare il nome originale.',
+                                  );
+                              } finally {
+                                if (ctx.mounted)
+                                  update(() => searching = false);
+                              }
+                            },
+                      icon: const Icon(Icons.search),
+                      label: Text(
+                        searching ? 'Ricerca…' : 'Verifica taxon iNaturalist',
+                      ),
+                    ),
+                  if (taxonMessage != null) Text(taxonMessage!),
+                  if (taxonId != null)
+                    TextButton(
+                      onPressed: () => update(() {
+                        taxonId = null;
+                        taxonMessage = 'Invio del nome originale.';
+                      }),
+                      child: const Text('Usa solo il nome originale'),
+                    ),
+                  const Divider(),
+                  Text(
+                    'Data e luogo',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  Text('Data: ${effective.eventDate}'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Includi posizione e quota'),
+                    value: gps,
+                    onChanged: (v) => update(() => gps = v),
+                  ),
+                  if (gps && effective.hasPosition) ...[
+                    Text(
+                      'Coordinate: ${effective.latitude}, ${effective.longitude}',
+                    ),
+                    Text(
+                      'Origine: ${effective.positionProvider ?? 'Non specificata'}',
+                    ),
+                    Text(
+                      'Incertezza: ${effective.positionUncertaintyInMeters == null ? 'non disponibile' : '${effective.positionUncertaintyInMeters} m'}',
+                    ),
+                  ] else
+                    const Text('Senza coordinate'),
+                  if (gps)
+                    Text(
+                      'Quota: ${effective.seaLevelAltitude ?? effective.gpsAltitude ?? 'non disponibile'}${effective.seaLevelAltitude != null || effective.gpsAltitude != null ? ' m' : ''}',
+                    ),
+                  DropdownButtonFormField<INaturalistPrivacy>(
+                    initialValue: visibility,
+                    decoration: const InputDecoration(
+                      labelText: 'Visibilità coordinate',
+                    ),
+                    items: [
+                      for (final v in INaturalistPrivacy.values)
+                        DropdownMenuItem(
+                          value: v,
+                          child: Text(privacyLabel(v)),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) update(() => visibility = v);
+                    },
+                  ),
+                  const Divider(),
+                  Text(
+                    'Dati ecologici e plot',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  if (plot != null)
+                    Text(
+                      'Informazioni del plot: ${plot.name} · ${plot.areaM2 ?? 'area non disponibile'}${plot.areaM2 != null ? ' m²' : ''}',
+                    ),
+                  if (effective.positionProvider == 'plot')
+                    const Text(
+                      'Posizione, incertezza e quota ereditate dal plot quando presenti.',
+                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Includi substrato, note e nome plot'),
+                    subtitle: const Text(
+                      'Sono pubblici anche con coordinate private. Verifica che non rivelino luoghi sensibili.',
+                    ),
+                    value: freeText,
+                    onChanged: (v) => update(() => freeText = v),
+                  ),
+                  const Divider(),
+                  Text(
+                    'Foto (${chosen.length}/${photos.length})',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  for (var i = 0; i < photos.length; i++)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Image.memory(
+                        photos[i].bytes,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.image_not_supported),
+                      ),
+                      title: Text('Foto ${i + 1}'),
+                      value: chosen.contains(i),
+                      onChanged: (v) => update(() {
+                        if (v == true) {
+                          chosen.add(i);
+                        } else {
+                          chosen.remove(i);
+                        }
+                      }),
+                    ),
+                  if (chosen.isEmpty)
+                    const Text(
+                      'Nessuna foto: verrà inviata un’osservazione senza documentazione fotografica.',
+                    ),
+                  const Divider(),
+                  Text(
+                    'Anteprima dei campi nativi',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  for (final entry in payload().entries.where(
+                    (e) => e.key != 'description',
+                  ))
+                    Text('${entry.key}: ${entry.value ?? 'aperta'}'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Descrizione pubblica (metadati aggiuntivi)',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  SelectableText(payload()['description'] as String),
+                  if (!freeText)
+                    const Text(
+                      'Note, substrato e nome plot rimangono nel diario.',
+                    ),
+                  const Text(
+                    'Le foto inviate via API sono ricodificate senza i metadati EXIF originali. Controlla anche eventuali dettagli riconoscibili nelle immagini.',
+                  ),
+                ],
+              ),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annulla'),
+            ),
+            if (journal?['complete'] == true &&
+                journal?['remoteDescriptionHash'] != null)
+              TextButton(
+                onPressed: searching
+                    ? null
+                    : () {
+                        updateExisting = true;
+                        Navigator.pop(ctx, true);
+                      },
+                child: const Text('Aggiorna solo descrizione'),
+              ),
+            FilledButton(
+              onPressed: searching ? null : () => Navigator.pop(ctx, true),
+              child: const Text('Conferma invio'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Conferma invio'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || auth.session?.userId != account)
+      return;
+    final upload = observation.copy();
+    final picked = [
+      for (var i = 0; i < photos.length; i++)
+        if (chosen.contains(i)) photos[i],
+    ];
+    upload.photoBytes = picked.firstOrNull?.bytes;
+    upload.photoName = picked.firstOrNull?.name;
+    upload.additionalPhotos = picked.skip(1).toList();
     setState(() => busy = true);
     try {
-      final result = await uploader.send(observation, payload);
+      final result = updateExisting
+          ? await uploader.updateDescription(upload, payload())
+          : await uploader.send(upload, payload());
       if (!mounted) return;
       setState(() => sent[observation.id] = result.url);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result.alreadySent
+            updateExisting
+                ? 'Descrizione aggiornata; foto e tassonomia conservate.'
+                : result.alreadySent
                 ? 'Già inviata: apri l’osservazione su iNaturalist.'
                 : 'Osservazione e foto inviate a iNaturalist.',
           ),
         ),
       );
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -131,9 +403,20 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
             ),
           ),
         );
-      }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        await loadStatuses();
+      }
+    }
+  }
+
+  Future<void> publishSelected() async {
+    // Each selected observation has its own confirmation, preview and checkpoint.
+    for (final o in widget.observations.where((o) => selected.contains(o.id))) {
+      if (!mounted || auth.session == null) break;
+      if (statuses[o.id]?['complete'] == true) continue;
+      await publish(o);
     }
   }
 
@@ -313,19 +596,56 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
           'Il pacchetto ZIP contiene tabelle DoLichens, CSV per il sito iNaturalist e foto da associare dopo l’importazione.',
         ),
         const SizedBox(height: 16),
-        if (widget.observations.every((o) => o.photoBytes?.isNotEmpty != true))
+        if (widget.observations.isEmpty)
           const Text(
             'Non ci sono foto da condividere. Per una specie annotata nella lista puoi creare manualmente un’osservazione su iNaturalist.',
           ),
-        for (final o in widget.observations.where(
-          (o) => o.photoBytes?.isNotEmpty == true,
-        ))
+        if (widget.observations.length > 1 && auth.session != null) ...[
+          FilledButton.icon(
+            onPressed: busy || selected.isEmpty ? null : publishSelected,
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: Text('Invia selezionate (${selected.length})'),
+          ),
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    selected.clear();
+                    selected.addAll(
+                      widget.observations
+                          .where((o) => statuses[o.id]?['complete'] != true)
+                          .map((o) => o.id),
+                    );
+                  }),
+            child: const Text('Seleziona tutte le osservazioni non completate'),
+          ),
+        ],
+        if (data.plots.isNotEmpty)
+          const Text(
+            'Le specie presenti soltanto nella lista del plot non vengono pubblicate automaticamente.',
+          ),
+        for (final o in widget.observations)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.observations.length > 1 && auth.session != null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Seleziona osservazione'),
+                      value: selected.contains(o.id),
+                      onChanged: busy
+                          ? null
+                          : (v) => setState(() {
+                              if (v == true) {
+                                selected.add(o.id);
+                              } else {
+                                selected.remove(o.id);
+                              }
+                            }),
+                    ),
                   Text(
                     o.taxonName ?? 'Non determinato',
                     style: Theme.of(context).textTheme.titleMedium,
@@ -333,14 +653,23 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
                   Text(
                     '${o.eventDate.day}/${o.eventDate.month}/${o.eventDate.year}',
                   ),
+                  Text('${o.photos.length} foto'),
+                  if (statuses[o.id] case final state?)
+                    Text(
+                      state['complete'] == true
+                          ? 'Pubblicata su iNaturalist · ID ${state['remoteId']} · ${state['completedAt'] ?? ''}'
+                          : 'Invio incompleto · ${(state['photos'] as List? ?? []).where((p) => p is Map && p['complete'] == true).length}/${(state['photos'] as List? ?? []).length} foto',
+                    ),
                   if (auth.session != null)
                     FilledButton.icon(
                       key: ValueKey('inat-publish-${o.id}'),
                       onPressed: busy ? null : () => publish(o),
                       icon: const Icon(Icons.cloud_upload_outlined),
                       label: Text(
-                        sent.containsKey(o.id)
+                        statuses[o.id]?['complete'] == true
                             ? 'Verifica invio'
+                            : statuses.containsKey(o.id)
+                            ? 'Riprendi invio'
                             : 'Invia foto e dati',
                       ),
                     ),
@@ -350,17 +679,22 @@ class _INaturalistSharePageState extends State<INaturalistSharePage> {
                       target: LinkTarget.blank,
                       builder: (_, follow) => TextButton(
                         onPressed: follow,
-                        child: const Text('Apri osservazione su iNaturalist'),
+                        child: Text(
+                          statuses[o.id]?['complete'] == true
+                              ? 'Apri / aggiorna su iNaturalist'
+                              : 'Apri osservazione su iNaturalist',
+                        ),
                       ),
                     ),
-                  Builder(
-                    builder: (ctx) => FilledButton.icon(
-                      key: ValueKey('inat-photo-${o.id}'),
-                      onPressed: busy ? null : () => share(o, ctx),
-                      icon: const Icon(Icons.ios_share),
-                      label: const Text('Condividi foto → iNaturalist'),
+                  if (o.photoBytes?.isNotEmpty == true)
+                    Builder(
+                      builder: (ctx) => FilledButton.icon(
+                        key: ValueKey('inat-photo-${o.id}'),
+                        onPressed: busy ? null : () => share(o, ctx),
+                        icon: const Icon(Icons.ios_share),
+                        label: const Text('Condividi foto → iNaturalist'),
+                      ),
                     ),
-                  ),
                   TextButton.icon(
                     onPressed: busy
                         ? null

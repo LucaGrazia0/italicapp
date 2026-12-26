@@ -13,6 +13,8 @@ import '../widgets/photo_view.dart';
 import 'map_location_page.dart';
 import 'observation_page.dart';
 import 'dataset_export_page.dart';
+import 'inaturalist_share_page.dart';
+import '../services/field_dataset.dart';
 
 String _date(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
@@ -970,6 +972,27 @@ class _PlotPageState extends State<PlotPage> {
                 child: Text(plot.notes),
               ),
             const SizedBox(height: 20),
+            OutlinedButton.icon(
+              key: const ValueKey('plot-inaturalist'),
+              onPressed: busy
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => INaturalistSharePage(
+                          observations: photos,
+                          dataset: FieldDataset(
+                            observations: photos,
+                            plots: [plot],
+                            regions: widget.store.regions,
+                          ),
+                        ),
+                      ),
+                    ),
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Invia osservazioni del plot a iNaturalist'),
+            ),
+            const SizedBox(height: 12),
             SegmentedButton<bool>(
               key: const ValueKey('plot-sections'),
               segments: [

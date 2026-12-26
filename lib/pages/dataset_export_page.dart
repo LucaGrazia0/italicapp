@@ -183,9 +183,7 @@ class _DatasetExportPageState extends State<DatasetExportPage> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => INaturalistSharePage(
-                      observations: data.observations
-                          .map(data.effective)
-                          .toList(),
+                      observations: data.observations,
                       sender: widget.sender,
                       dataset: data,
                       recordedBy: observer.text,

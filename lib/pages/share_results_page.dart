@@ -34,7 +34,7 @@ class ShareResultsPage extends StatelessWidget {
           open: () {
             final data = FieldDataset.fromStore(store);
             return INaturalistSharePage(
-              observations: data.observations.map(data.effective).toList(),
+              observations: data.observations,
               dataset: data,
               sender: sender,
             );

@@ -7,6 +7,10 @@ import '../models/observation.dart';
 import '../widgets/photo_view.dart';
 import 'determination_page.dart';
 import 'observation_export_page.dart';
+import 'inaturalist_share_page.dart';
+import '../services/field_dataset.dart';
+import '../services/inaturalist_auth.dart';
+import '../services/inaturalist_upload.dart';
 import 'map_location_page.dart';
 import 'species_name_page.dart';
 import '../services/field_location.dart';
@@ -48,6 +52,20 @@ class _ObservationPageState extends State<ObservationPage> {
   int locationRequest = 0;
   String? positionError;
   late Observation observation;
+  Map<String, Object?>? inatStatus;
+  Future<void> refreshINaturalistStatus() async {
+    final auth = INaturalistAuth.shared;
+    if (!auth.configured) return;
+    try {
+      final uploader = INaturalistUploader(auth: auth);
+      final status = await uploader.status(observation);
+      await uploader.repository.close();
+      uploader.client.close();
+      if (mounted) setState(() => inatStatus = status);
+    } catch (_) {
+      if (mounted) setState(() => inatStatus = null);
+    }
+  }
 
   static const substrates = [
     'Roccia silicea',
@@ -65,6 +83,7 @@ class _ObservationPageState extends State<ObservationPage> {
     observation = widget.observation;
     notes = TextEditingController(text: widget.observation.notes);
     substrate = widget.observation.substrate;
+    refreshINaturalistStatus();
   }
 
   @override
@@ -382,6 +401,35 @@ class _ObservationPageState extends State<ObservationPage> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              OutlinedButton.icon(
+                key: const ValueKey('observation-inaturalist'),
+                onPressed: editing || savingPosition || addingPhotos
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => INaturalistSharePage(
+                              observations: [o],
+                              dataset: FieldDataset(
+                                observations: [o],
+                                plots: widget.store.plots,
+                                regions: widget.store.regions,
+                              ),
+                            ),
+                          ),
+                        );
+                        if (mounted) refreshINaturalistStatus();
+                      },
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: Text(
+                  inatStatus?['complete'] == true
+                      ? 'Pubblicata su iNaturalist · ${inatStatus!['remoteId']}'
+                      : inatStatus != null
+                      ? 'Invio iNaturalist incompleto'
+                      : 'Invia a iNaturalist',
+                ),
+              ),
               if (o.plotId != null && widget.store.plotById(o.plotId!) != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
